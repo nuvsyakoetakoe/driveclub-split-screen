@@ -1,42 +1,41 @@
 #include <xinput.h>
 
-typedef DWORD (WINAPI *MenuXInputGetStateFn)(DWORD,XINPUT_STATE *);
+#include "menu_gamepads.inc"
 typedef __attribute__((sysv_abi)) void (*MenuLuaNumberFn)(void *,double);
 static const MenuLuaNumberFn menu_lua_number=(MenuLuaNumberFn)0x8009ea830;
-static MenuXInputGetStateFn menu_input_get_state;
+
 static int menu_ports[2]={-1,-1};
 static int menu_device_choice,menu_keyboard_layout;
 static unsigned menu_input_sequence,menu_hud_down;
 
 typedef struct {
     float gas,brake,steer,look_x,look_y;
-    int handbrake,cycle,rear,hud;
+    int handbrake,cycle,rear,hud,up,down;
 } MenuControls;
 
 #include "menu_bindings.inc"
+#include "menu_gearbox.inc"
 
 static void menu_input_begin(void) {
     if(!menu_original_keyboard) menu_qa_keyboard_install();
-    if(!menu_input_get_state) {
-        HMODULE module=GetModuleHandleW(L"xinput1_4.dll");
-        if(!module) module=LoadLibraryExW(L"xinput1_4.dll",NULL,LOAD_LIBRARY_SEARCH_SYSTEM32);
-        if(module) menu_input_get_state=(MenuXInputGetStateFn)GetProcAddress(module,"XInputGetState");
-    }
-    int ports[2]={-1,-1},count=0;
-    for(DWORD port=0;port<4 && count<2 && menu_input_get_state;port++) {
-        XINPUT_STATE state;
-        if(menu_input_get_state(port,&state)==ERROR_SUCCESS) ports[count++]=(int)port;
-    }
+    menu_scan_pads();
+    int ports[2]={MENU_PADS,MENU_PADS},count=0;
+    for(int i=0;i<MENU_PADS && count<2;i++) if(menu_pads[i].handle) ports[count++]=i;
     menu_ports[0]=count==2?ports[0]:-1;
     menu_ports[1]=count?ports[count-1]:-1;
-    const int first=count?ports[0]:0;
+    const int first=ports[0];
     switch(menu_device_choice) {
     case 1: menu_ports[0]=-1; menu_ports[1]=first; break;
     case 2: menu_ports[0]=first; menu_ports[1]=-1; break;
-    case 3: menu_ports[0]=first; menu_ports[1]=count==2?ports[1]:(first+1)%4; break;
+    case 3: menu_ports[0]=first; menu_ports[1]=ports[1]; break;
     case 4: menu_ports[0]=menu_ports[1]=-1; break;
     }
-    InterlockedExchange(&menu_primary_pad_triggers,count && menu_ports[0]==ports[0]);
+    for(int i=0;i<2;i++) {
+        const char *key=menu_preferred[i][0]?menu_preferred[i]:menu_slot_key(menu_ports[i]);
+        snprintf(menu_race_keys[i],sizeof menu_race_keys[i],"%s",key);
+        menu_ports[i]=menu_pad_slot(key);
+    }
+    InterlockedExchangePointer(&menu_primary_handle,menu_ports[0]>=0 && menu_ports[0]<MENU_PADS?menu_pads[menu_ports[0]].handle:NULL);
     menu_hud_down=0;
     menu_collect_owned_keys();
     printf("Split input: native ports P1=%d P2=%d (-1 keyboard)\n",menu_ports[0],menu_ports[1]);
@@ -47,21 +46,27 @@ static float menu_axis(SHORT value,int deadzone) {
     return magnitude<=0?0:value<0?-magnitude:magnitude;
 }
 
+/* SDL identifies face buttons by position across controller families. */
+enum { MenuPadWest=2, MenuPadNorth=3, MenuPadRightShoulder=10 };
+
 static MenuControls menu_sample_controls(int seat) {
     if(menu_ports[seat]>=0) {
-        XINPUT_STATE state;
-        if(!menu_input_get_state || menu_input_get_state((DWORD)menu_ports[seat],&state)!=ERROR_SUCCESS) return (MenuControls){0};
-        const XINPUT_GAMEPAD *pad=&state.Gamepad;
+        if(menu_ports[seat]>=MENU_PADS) return (MenuControls){0};
+        void *pad=menu_pads[menu_ports[seat]].handle;
+        if(!pad || !pads_api.connected(pad)) return (MenuControls){0};
+        const int north=pads_api.button(pad,MenuPadNorth);
+        const int manual=menu_manual[seat];
         return (MenuControls){
-            .gas=fmaxf(0,pad->bRightTrigger-XINPUT_GAMEPAD_TRIGGER_THRESHOLD)/225,
-            .brake=fmaxf(0,pad->bLeftTrigger-XINPUT_GAMEPAD_TRIGGER_THRESHOLD)/225,
-            .steer=menu_axis(pad->sThumbLX,XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE),
-            .look_x=menu_axis(pad->sThumbRX,XINPUT_GAMEPAD_RIGHT_THUMB_DEADZONE),
-            .look_y=-menu_axis(pad->sThumbRY,XINPUT_GAMEPAD_RIGHT_THUMB_DEADZONE),
-            .handbrake=(pad->wButtons&XINPUT_GAMEPAD_A)!=0,
-            .cycle=(pad->wButtons&(XINPUT_GAMEPAD_Y|XINPUT_GAMEPAD_RIGHT_SHOULDER))!=0,
-            .rear=(pad->wButtons&XINPUT_GAMEPAD_RIGHT_THUMB)!=0,
-            .hud=(pad->wButtons&XINPUT_GAMEPAD_DPAD_RIGHT)!=0,
+            .gas=fmaxf(0,pads_api.axis(pad,5)-3855)/28912,
+            .brake=fmaxf(0,pads_api.axis(pad,4)-3855)/28912,
+            .steer=menu_axis(pads_api.axis(pad,0),7849),
+            .look_x=menu_axis(pads_api.axis(pad,2),8689),
+            .look_y=menu_axis(pads_api.axis(pad,3),8689),
+            .handbrake=pads_api.button(pad,0),
+            .cycle=pads_api.button(pad,MenuPadRightShoulder) || (!manual && north),
+            .rear=pads_api.button(pad,8),
+            .hud=pads_api.button(pad,14),
+            .up=manual && north, .down=manual && pads_api.button(pad,MenuPadWest),
         };
     }
     return menu_sample_keyboard(seat);
@@ -69,6 +74,14 @@ static MenuControls menu_sample_controls(int seat) {
 
 static int menu_controls(void *lua) {
     if(!InterlockedCompareExchange(&menu_race_active,0,0)) return 0;
+    static ULONGLONG next_scan;
+    if(GetTickCount64()>=next_scan) {
+        next_scan=GetTickCount64()+1000;
+        menu_scan_pads();
+        for(int i=0;i<2;i++) menu_ports[i]=menu_pad_slot(menu_race_keys[i]);
+        InterlockedExchangePointer(&menu_primary_handle,menu_ports[0]>=0 && menu_ports[0]<MENU_PADS?menu_pads[menu_ports[0]].handle:NULL);
+    }
+    if(pads_api.update) pads_api.update();
     DWORD foreground=0;
     GetWindowThreadProcessId(GetForegroundWindow(),&foreground);
     MenuControls controls[2]={0};
@@ -76,6 +89,19 @@ static int menu_controls(void *lua) {
         for(int seat=0;seat<2;seat++) controls[seat]=menu_sample_controls(seat);
     }
 #ifdef DC_FEEDBACK_QA
+    static int gear_test=-1;
+    if(gear_test<0) gear_test=getenv("DC_QA_GEARBOX")!=NULL;
+    if(gear_test) {
+        unsigned frame=menu_input_sequence;
+        for(int seat=0;seat<2;seat++) {
+            int braking=menu_manual[seat] && frame>=615 && frame<1000;
+            controls[seat].gas=!braking;
+            controls[seat].brake=braking;
+            controls[seat].up=frame>=480 && frame<540;
+            controls[seat].down=(frame>=720 && frame<735) || (frame>=880 && frame<895) ||
+                                (frame>=945 && frame<960);
+        }
+    }
     static int hud_test=-1;
     if(hud_test<0) hud_test=getenv("DC_QA_ROUTE_HUD")!=NULL;
     if(hud_test) {
@@ -131,6 +157,7 @@ static int menu_controls(void *lua) {
         }
     }
 #endif
+    menu_gear_sample(controls);
     menu_lua_number(lua,++menu_input_sequence);
     AcquireSRWLockExclusive(&camera_lock);
     camera_packet.active=1;
@@ -143,7 +170,7 @@ static int menu_controls(void *lua) {
         if(c->hud) menu_hud_down|=bit; else menu_hud_down&=~bit;
         if(c->rear) camera_packet.rear_mask|=bit;
         if(menu_ports[seat]<0) camera_packet.keyboard_mask|=bit;
-        camera_packet.gamepad_ports[seat]=menu_ports[seat];
+        camera_packet.gamepad_ports[seat]=menu_ports[seat]>=0 && menu_ports[seat]<MENU_PADS?(int)menu_pads[menu_ports[seat]].instance:-1;
         camera_packet.look[seat][0]=c->look_x;
         camera_packet.look[seat][1]=c->look_y;
         menu_lua_number(lua,c->gas);

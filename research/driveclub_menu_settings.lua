@@ -1,14 +1,15 @@
-local settings = {devices=0, layout=0}
+local settings = {devices=0, layout=0, gear1=0, gear2=0}
 local russian
 local function text(en,ru)
   return russian and ru or en
 end
-local deviceLabels,layouts
+local layouts
+local padSeat,padOptions
 local settingsPage = "x_split_screen.settings"
 local editing
 local initialized, captureSeat, captureAction
 local overrides = {{},{}}
-local actionCount = 13
+local actionCount = 15
 
 local function native(command, ...)
   return print("DCSplitMenu." .. command, ...)
@@ -17,9 +18,6 @@ end
 local function loadSettings()
   if initialized then return end
   russian=native("russian")==true
-  deviceLabels={text("Automatic","Автоматически"),text("P1 — keyboard / P2 — gamepad","P1 — клавиатура / P2 — геймпад"),
-    text("P1 — gamepad / P2 — keyboard","P1 — геймпад / P2 — клавиатура"),text("Two gamepads","Два геймпада"),
-    text("Shared keyboard","Одна клавиатура на двоих")}
   layouts={"WASD",text("Arrow keys","Стрелки")}
   for seat=1,2 do
     local field="name"..seat
@@ -36,24 +34,59 @@ local function loadSettings()
       index=index+1
     end
   end
-  for field,limit in pairs({devices=4,layout=1}) do
+  for field,limit in pairs({devices=4,layout=1,gear1=1,gear2=1}) do
     local value=tonumber((native("read",field)))
     if value and value==math.floor(value) and value>=0 and value<=limit then settings[field]=value end
   end
   native("bindings",settings.devices,settings.layout)
+  local pair=native("read","pad_pair") or ""
+  local first,second=string.match(pair,"^([%w%-]+)|([%w%-]+)$")
+  if first and second then native("pad_pair",first,second) end
   initialized=true
+end
+
+local function readPads()
+  native("pad_scan")
+  local list={{key="keyboard",name=text("Keyboard","Клавиатура")}}
+  local counts={}
+  for slot=0,7 do
+    local key,name=native("pad_entry",slot)
+    if key then
+      table.insert(list,{key=key,name=name,slot=slot})
+      counts[name]=(counts[name] or 0)+1
+    end
+  end
+  for _,p in ipairs(list) do
+    if p.slot and counts[p.name]>1 then p.name=p.name.." #"..(p.slot+1) end
+  end
+  return list
+end
+
+local function showDevices()
+  native("bindings",settings.devices,settings.layout)
+  local list=readPads()
+  for seat=1,2 do
+    local current=native("pad_current",seat)
+    local label=text("Disconnected","Отключено")
+    for _,p in ipairs(list) do if p.key==current then label=p.name end end
+    native("label","pad"..seat,label)
+  end
 end
 
 local function refresh()
   native("label","name1",settings.name1)
   native("label","name2",settings.name2)
-  native("label","devices",deviceLabels[settings.devices+1])
+  native("label","devices",text("Select for each player","Выбрать для каждого игрока"))
   native("label","layout",layouts[settings.layout+1])
   local keyboard=layouts[settings.layout+1]
   for _,row in ipairs(overrides) do
     for _,key in pairs(row) do
       if key~=0 then keyboard=text("Custom layout","Своя раскладка"); break end
     end
+  end
+  for seat=1,2 do
+    local field="gear"..seat
+    native("label",field,settings[field]==1 and text("Manual","Механика") or text("Automatic","Автомат"))
   end
   native("label","keyboard",keyboard)
   native("label","keyswho1",settings.name1)
@@ -119,14 +152,40 @@ local function handlePage(page,status)
   if page=="x_split_screen.setup" then
     refresh()
     assert(native("freeplay"),"Split Screen menu unavailable for this build")
-  elseif page==settingsPage or page=="x_split_screen.keyboard" then
+  elseif page=="x_split_screen.devices" then
+    showDevices()
+  elseif string.match(page,"^x_split_pad%.seat[12]$") then
+    padSeat=tonumber(string.sub(page,-1))
+    padOptions=readPads()
+    for i,p in ipairs(padOptions) do native("label","option"..(i-1),p.name) end
+    Selector.PopToPage("x_split_screen.devices")
+    Selector.PushPage("x_split_pad.list"..(#padOptions-1))
+  elseif string.match(page,"^x_split_pad%.pick%d+$") then
+    local selected=padOptions and padOptions[1+tonumber(string.match(page,"%d+$"))]
+    for _,p in ipairs(readPads()) do
+      if selected and p.key==selected.key then
+        local keys={native("pad_current",1),native("pad_current",2)}
+        local other=3-padSeat
+        if p.key~="keyboard" and keys[other]==p.key then keys[other]=keys[padSeat] end
+        keys[padSeat]=p.key
+        if native("save","pad_pair",keys[1].."|"..keys[2]) then native("pad_pair",keys[1],keys[2]) end
+        break
+      end
+    end
+    showDevices()
+    Selector.PopToPage("x_split_screen.devices")
+  elseif page==settingsPage or page=="x_split_screen.gearboxes" or page=="x_split_screen.keyboard" then
     refresh()
   elseif page=="x_split_screen.garage1" or page=="x_split_screen.garage2" then
     native("garage",string.sub(page,-1))
+  elseif page=="x_split_screen.reselect" then
+    Selector.PopToPage("x_freeplay.details")
+    Selector.PushPage("x_split_screen.garage1")
   elseif page=="x_split_screen.start" then
     native("bindings",tostring(settings.devices),tostring(settings.layout))
+    native("gearboxes",settings.gear1,settings.gear2)
     assert(native("start_mode"),"Split Screen initialization failed")
-    rawset(_G,"DCSplitScreenRace",{names={settings.name1,settings.name2},laps=1,rain="",retail=true})
+    rawset(_G,"DCSplitScreenRace",{names={settings.name1,settings.name2},manual={settings.gear1==1,settings.gear2==1},laps=1,rain="",retail=true})
     native("name","name1",settings.name1)
     native("name","name2",settings.name2)
     assert(native("launch_event"),"Could not start the selected race")
@@ -142,6 +201,12 @@ local function handlePage(page,status)
     seat=string.match(page,"^x_split_screen%.keys([12])$")
     if seat then refreshKeys(tonumber(seat)); return end
     local key,choice=string.match(page,"^x_split_pick%.(%w+)%.(%d+)$")
+    if key=="gear1" or key=="gear2" then
+      if native("save",key,choice) then settings[key]=tonumber(choice) end
+      refresh()
+      Selector.PopToPage("x_split_screen.gearboxes")
+      return
+    end
     if key and (key=="devices" or key=="layout") then
       if native("save",key,choice) then settings[key]=tonumber(choice) end
       native("bindings",settings.devices,settings.layout)

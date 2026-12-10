@@ -93,7 +93,7 @@ static bool camera_rumble(void *pad,uint16_t low,uint16_t high,uint32_t duration
 static bool camera_triggers(void *pad,uint16_t left,uint16_t right,uint32_t duration) {
     if(camera_wrong_pad_rumble()
 #ifdef DC_NATIVE_MENU
-       && !InterlockedCompareExchange(&menu_primary_pad_triggers,0,0)
+       && pad!=InterlockedCompareExchangePointer(&menu_primary_handle,NULL,NULL)
 #endif
     ) return true;
     return camera_original_triggers(pad,left,right,duration);

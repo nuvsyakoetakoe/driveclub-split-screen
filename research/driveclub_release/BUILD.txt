@@ -1,4 +1,4 @@
-DRIVECLUB Split Screen 0.1.0
+DRIVECLUB Split Screen 0.2.0
 Copyright (C) 2026 nuvsyakoetakoe
 
 Building on Windows x64
@@ -28,12 +28,12 @@ CUSA00003 installation with update 1.28. It also needs the original port
 3. Build the installer and assemble the distribution.
 
    python -m pip install PyInstaller==6.17.0
-   $build = 'output/driveclub-release-010'
+   $build = 'output/driveclub-release-020'
    $src = 'research/driveclub_release'
    python -m PyInstaller --onefile --windowed --noupx --name SplitScreen-Setup --paths research --distpath "$build/dist" --workpath "$build/build" --add-data "$build/payload.zip;." --add-data "$src/setup-dialog.ps1;." "$src/setup.py"
    python research/driveclub_release/package.py
 
-The ZIP is written to publish/driveclub-split-screen/0.1.0/. The original
+The ZIP is written to publish/driveclub-split-screen/0.2.0/. The original
 port launcher source and its license are under research/upstream/.
 COPYING.txt contains the terms for the original mod code. The PNG menu
 artwork and corresponding BC7 texture inputs are in

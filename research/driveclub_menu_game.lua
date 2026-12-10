@@ -32,8 +32,8 @@ local function tick()
       status("return page " .. tostring(page))
       updateHeading(page)
       leavePage(page)
-      if page == "x_split_screen.garage1" then print("DCSplitMenu.garage","1")
-      elseif page == "x_split_screen.garage2" then print("DCSplitMenu.garage","2")
+      if page == "x_split_screen.garage1" or page == "x_split_screen.paint1" then print("DCSplitMenu.garage","1")
+      elseif page == "x_split_screen.garage2" or page == "x_split_screen.paint2" then print("DCSplitMenu.garage","2")
       elseif page == "x_drive.main" or page == "x_main.frontend" or page == "x_freeplay.main" then
         print("DCSplitMenu.exit_setup")
       end

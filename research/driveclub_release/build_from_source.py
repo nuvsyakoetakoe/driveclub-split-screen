@@ -17,7 +17,7 @@ def main():
     p.add_argument('--stock-launcher', type=Path, required=True, help='Original DriveClub.exe, port 0.4.2')
     p.add_argument('--vulkan-include', type=Path, required=True)
     p.add_argument('--zig', default='zig')
-    p.add_argument('--output', type=Path, default=ROOT / 'output/driveclub-release-010')
+    p.add_argument('--output', type=Path, default=ROOT / 'output/driveclub-release-020')
     args = p.parse_args()
     if hashlib.sha256(args.stock_launcher.read_bytes()).hexdigest() != SUPPORTED['DriveClub.exe']:
         p.error('The original 0.4.2 launcher is required.')

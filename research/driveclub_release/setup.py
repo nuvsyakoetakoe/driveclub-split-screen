@@ -1,4 +1,4 @@
-"""DRIVECLUB Split Screen 0.1.0 offline installer for Windows."""
+"""DRIVECLUB Split Screen 0.2.0 offline installer for Windows."""
 # Copyright (C) 2026 nuvsyakoetakoe. SPDX-License-Identifier: GPL-2.0-only
 import argparse
 import contextlib
@@ -218,8 +218,8 @@ def run(root, operation, bundle, language='en'):
             if changes_launcher:
                 require(digest(root / BACKUP) == STOCK, 'Original launcher backup is missing or changed')
         if operation == 'remove' and previous is None:
-            print('Split Screen 0.1.0 is not installed here.')
-            return translate('Split Screen 0.1.0 is not installed here.', language)
+            print('Split Screen 0.2.0 is not installed here.')
+            return translate('Split Screen 0.2.0 is not installed here.', language)
         # The overlay is live while a game is running. Check this installation only.
         game_env = dict(os.environ, DC_SETUP_FOLDER=str(root))
         status = subprocess.run(['powershell.exe', '-NoProfile', '-NonInteractive', '-Command',
@@ -232,12 +232,12 @@ def run(root, operation, bundle, language='en'):
             new = hashlib.sha256(blob).hexdigest() if blob is not None else None
             if old != new:
                 plan.append((rel, old, blob))
-        tag = b'0.1.0\n'
-        require(not (root / VERSION).exists() or (previous and (root / VERSION).read_bytes() == tag), 'Version marker conflict')
+        tag = b'0.2.0\n'
+        require(not (root / VERSION).exists() or (previous and (root / VERSION).read_bytes() == (tag if previous == hashes else b'0.1.0\n')), 'Version marker conflict')
         for rel, expected in hashes.items():
             actual = digest(root / rel)
             if rel == LAUNCHER:
-                require(actual == (hashes[rel] if previous else STOCK), 'Unsupported or modified DriveClub.exe')
+                require(actual == (previous[rel] if previous else STOCK), 'Unsupported or modified DriveClub.exe')
             elif previous is None:
                 require(actual is None, 'Existing mod file: ' + rel)
             else:
@@ -294,7 +294,7 @@ def run(root, operation, bundle, language='en'):
             put(VERSION, tag)
         commit(root, tx, plan, allowed)
         if operation == 'remove':
-            print('Split Screen 0.1.0 removed.' + (' Original launcher restored.' if changes_launcher else ''))
+            print('Split Screen 0.2.0 removed.' + (' Original launcher restored.' if changes_launcher else ''))
             message = translate('Split Screen removed.', language)
             if changes_launcher:
                 message += ' ' + translate('Original launcher restored.', language)
@@ -302,7 +302,7 @@ def run(root, operation, bundle, language='en'):
                 message += '\n' + translate('Kept the modified mods/global.rpk file.', language)
             return message
         else:
-            print('Split Screen 0.1.0 installed and verified.')
+            print('Split Screen 0.2.0 installed and verified.')
             return translate('Installation complete. Open DriveClub.exe and select Drive → Split Screen.', language)
 
 
@@ -344,7 +344,7 @@ def main():
         ctypes.windll.user32.MessageBoxW(None, translate(str(exc), language), 'DRIVECLUB Split Screen — ' + title, 0x10)
         sys.exit(1)
     if interactive:
-        ctypes.windll.user32.MessageBoxW(None, message, 'DRIVECLUB Split Screen 0.1.0', 0x40)
+        ctypes.windll.user32.MessageBoxW(None, message, 'DRIVECLUB Split Screen 0.2.0', 0x40)
 
 
 if __name__ == '__main__':

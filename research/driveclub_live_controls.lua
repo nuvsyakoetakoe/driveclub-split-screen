@@ -1,5 +1,5 @@
 -- The guest uses the same driver and HUD loop from both race entry points.
-return function(cars, laps, say, stockHud, finish, nativeInput, cameraDown)
+return function(cars, laps, say, stockHud, finish, nativeInput, cameraDown, manual)
   local hud = assert(loadfile("splitscreen_hud.lua.bin"))()(cars, laps, say, stockHud, finish)
   say("local controls ready " .. Actor.GetActorId(cars[1]) .. " " .. Actor.GetActorId(cars[2]))
   say("local cars " .. Actor.GetVehicleName(cars[1]) .. " " .. Actor.GetVehicleName(cars[2]))
@@ -37,7 +37,12 @@ return function(cars, laps, say, stockHud, finish, nativeInput, cameraDown)
       local c = stale < 30 and controls[seat] or neutral
       if stale < 30 and c[10] ~= nil then hudHidden[seat] = c[10] > 0 end
       if car.IsFinished then c = {0, 1, 0, 0, 0} end
-      local gas, brake, backward = pedals[seat](c[1], c[2], car.LinearSpeedMPS, car.Gear, car.IsFinished)
+      local gas, brake, backward
+      if manual and manual[seat] then
+        gas, brake, backward = c[1], c[2], 0
+      else
+        gas, brake, backward = pedals[seat](c[1], c[2], car.LinearSpeedMPS, car.Gear, car.IsFinished)
+      end
       steering[seat] = steering[seat] + math.max(-0.08, math.min(0.08, c[3] - steering[seat]))
       Event.SendEvent(car, "Driver", "DISetForwardThrottle", gas)
       Event.SendEvent(car, "Driver", "DISetBrake", brake)

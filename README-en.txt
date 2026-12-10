@@ -1,4 +1,4 @@
-DRIVECLUB Split Screen 0.1.0
+DRIVECLUB Split Screen 0.2.0
 
 Original mod by nuvsyakoetakoe.
 Copyright © 2026 nuvsyakoetakoe.
@@ -20,6 +20,9 @@ Installation
    your port installation. Setup backs up the original launcher.
 4. After setup confirms installation, start the game through DriveClub.exe.
 
+To update from the public 0.1.0 release, follow the same installation steps.
+Your Split Screen settings are kept.
+
 Language
 
 Setup opens in English. Select Русский in the language list for Russian.
@@ -31,9 +34,16 @@ continue to use the selected game language.
 First race
 
 Open Drive → Split Screen. In Split Screen settings, choose the player
-names, input devices and keyboard bindings. A keyboard and a gamepad can
-be used together. Select Race, choose the country, track, weather and event
-settings, then select Play. Player 1 chooses a car first, followed by player 2.
+names and keyboard bindings. Assign each player a connected device by name.
+Use a keyboard and a gamepad, or two gamepads (including Xbox and DualSense). Select Race, choose the country, track, weather and event
+settings, then select Play. Player 1 chooses a car and its paint or livery, then player 2 does the same.
+
+Under Split Screen settings → Transmission, select each player by name and
+choose Automatic or Manual. Both default to Automatic. To shift up / down,
+use the top / left face buttons (Y / X on Xbox, Triangle / Square on
+DualSense). In Manual, the right shoulder button changes the camera. The default keyboard
+bindings are R / F for WASD and numpad + / − for the arrow layout. Both keys
+can be reassigned.
 
 Removal
 
@@ -52,3 +62,7 @@ License, version 2 only (GPL-2.0-only). See COPYING.txt for the terms.
 Source/ contains the source archive and build instructions. DRIVECLUB and
 its game assets belong to their respective rights holders. Third-party
 components retain their own copyright notices and licenses.
+
+SDL3 is used for controller input under the zlib license. Copyright (C)
+1997-2026 Sam Lantinga. See Notices/SDL3.txt for the original license.
+The mod uses SDL3.dll supplied by the port.

@@ -1,9 +1,9 @@
 /* SDL scancodes keep a binding on the same physical key across Windows layouts. */
 enum MenuAction { Gas, Brake, Left, Right, Handbrake, LookLeft, LookRight,
-    LookUp, LookDown, Camera, Rear, Hud, AltCamera, MenuActionCount };
+    LookUp, LookDown, Camera, Rear, Hud, AltCamera, ShiftUp, ShiftDown, MenuActionCount };
 static const int menu_presets[2][MenuActionCount]={
-    {26,22,4,7,44,13,15,12,14,6,25,79,8},
-    {82,81,80,79,228,92,94,96,90,98,99,95,0}
+    {26,22,4,7,44,13,15,12,14,6,25,79,8,21,9},
+    {82,81,80,79,228,92,94,96,90,98,99,95,0,87,86}
 };
 static int menu_custom[2][MenuActionCount];
 static volatile LONG menu_capture_active;
@@ -72,5 +72,5 @@ static MenuControls menu_sample_keyboard(int seat) {
     return (MenuControls){.gas=down[Gas],.brake=down[Brake],.steer=down[Right]-down[Left],
         .handbrake=down[Handbrake],.look_x=down[LookRight]-down[LookLeft],
         .look_y=down[LookDown]-down[LookUp],.cycle=down[Camera] || down[AltCamera],
-        .rear=down[Rear],.hud=down[Hud]};
+        .rear=down[Rear],.hud=down[Hud],.up=down[ShiftUp],.down=down[ShiftDown]};
 }

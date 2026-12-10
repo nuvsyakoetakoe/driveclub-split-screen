@@ -86,18 +86,20 @@ typedef bool (*MenuSdlButtonFn)(void *,int);
 static MenuSdlAxisFn menu_original_axis;
 static MenuSdlButtonFn menu_original_button;
 
-/* The port maps its first physical SDL pad to the primary retail driver.
- * In the keyboard/P2-pad layout XInput already supplies these actions to P2. */
-static int menu_pad_owned_by_second(void) {
-    return menu_race_active && menu_driving_keys && menu_ports[0]<0 && menu_ports[1]>=0;
+static int menu_foreign_pad(void *pad) {
+    return menu_race_active && menu_driving_keys &&
+           pad!=InterlockedCompareExchangePointer(&menu_primary_handle,NULL,NULL);
 }
 static SHORT menu_retail_axis(void *pad,int axis) {
-    if(menu_pad_owned_by_second()) return 0;
-    return menu_original_axis(pad,axis);
+    return menu_foreign_pad(pad)?0:menu_original_axis(pad,axis);
 }
 static bool menu_retail_button(void *pad,int button) {
-    /* SDL gamepad South is the split driver's handbrake. */
-    if(button==0 && menu_pad_owned_by_second()) return false;
+    if(menu_foreign_pad(pad) && button!=6) return false;
+    /* Split input reads SDL directly. Keep the retail driver from acting on
+     * the primary player's shift buttons during countdown or racing. */
+    if(menu_race_active && menu_driving_keys && menu_manual[0] &&
+       (button==MenuPadNorth || button==MenuPadWest) &&
+       pad==InterlockedCompareExchangePointer(&menu_primary_handle,NULL,NULL)) return false;
     return menu_original_button(pad,button);
 }
 #endif

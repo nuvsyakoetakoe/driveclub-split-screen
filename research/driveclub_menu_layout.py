@@ -22,7 +22,7 @@ TEXT_END
 '''
 
 
-def panel(tiles):
+def panel(tiles, title_names=()):
     parts = ['''UI
 version = 1.0
 PANEL
@@ -59,7 +59,8 @@ TRANSLATION {x:.1f} {y:.1f} 0.000
             parts.append(panel_text(label,left,8,scale=0.96,font="font1_24"))
             parts.append(panel_text(" ",-left,8,f"dc_split_{value}",0.82,align="RIGHT"))
         elif value:
-            parts.append(panel_text(label,left,-height/2+42,font="font1_24"))
+            title_name = title_names[index-1] if title_names else ""
+            parts.append(panel_text(label,left,-height/2+42,name=title_name,font="font1_24"))
             parts.append(panel_text(" ",left,height/2-30,f"dc_split_{value}",scale=0.96))
         else:
             parts.append(panel_text(label,left,-height/2+36 if art else 8,scale=0.92))
@@ -76,9 +77,9 @@ def prepare_setup(game, write):
                      f'HEADER("{panel_string(header)}") AUDIO_IN("PageIn") AUDIO_OUT("PageOut")')
 
     # Use the retail panel grammar, fonts, selection frame and controller prompts.
-    def cards(key, header, rows):
+    def cards(key, header, rows, title_names=()):
         filename = key.replace(".", "_") + ".txt"
-        write("newui/panels/"+filename, panel(rows))
+        write("newui/panels/"+filename, panel(rows, title_names))
         page(key, header, filename)
 
     cards(SETUP, "Split Screen", [
@@ -89,12 +90,16 @@ def prepare_setup(game, write):
         ("DCSPLIT_NAME1", "edit_name1", "name1", "patch-laura:dc_single_wide"),
         ("DCSPLIT_NAME2", "edit_name2", "name2", "patch-laura:dc_split_wide"),
         ("DCSPLIT_DEVICES", "devices", "devices", "shared_assets:eventsettings_bg"),
+        ("DCSPLIT_GEARBOXES", "gearboxes", None, "shared_assets:eventsettings_bg"),
         ("DCSPLIT_KEYBOARD", "keyboard", "keyboard", "shared_assets:eventsettings_bg"),
     ]
     cards("x_split_screen.settings", "DCSPLIT_SETTINGS", [
-        (title, "x_split_screen."+target, (i%2-.5)*806, (i//2-.5)*228, 792, 214, field, art)
+        (title, "x_split_screen."+target, (i%2-.5)*806, (i//2-1)*195, 792, 182, field, art)
         for i,(title,target,field,art) in enumerate(rows)
     ])
+    cards("x_split_screen.gearboxes", "DCSPLIT_GEARBOXES", [
+        (" ", f"x_split_screen.gear{seat}", (seat-1.5)*806, 0, 792, 164, f"gear{seat}")
+        for seat in (1, 2)], title_names=("dc_split_name1", "dc_split_name2"))
     cards("x_split_screen.keyboard", "DCSPLIT_KEYBOARD", [
         ("DCSPLIT_KEYS1","x_split_screen.keys1",-403,-88,792,164,"keyswho1"),
         ("DCSPLIT_KEYS2","x_split_screen.keys2",403,-88,792,164,"keyswho2"),
@@ -102,20 +107,29 @@ def prepare_setup(game, write):
     ])
     actions = ["DCSPLIT_THROTTLE", "DCSPLIT_BRAKE", "DCSPLIT_LEFT", "DCSPLIT_RIGHT", "DCSPLIT_HANDBRAKE",
                "DCSPLIT_LOOK_LEFT", "DCSPLIT_LOOK_RIGHT", "DCSPLIT_LOOK_UP", "DCSPLIT_LOOK_DOWN", "DCSPLIT_CAMERA",
-               "DCSPLIT_REAR", "DCSPLIT_HUD", "DCSPLIT_CAMERA_ALT"]
+               "DCSPLIT_REAR", "DCSPLIT_HUD", "DCSPLIT_CAMERA_ALT", "DCSPLIT_SHIFT_UP", "DCSPLIT_SHIFT_DOWN"]
     for seat in (1, 2):
         rows = []
         for index, label in enumerate(actions):
             target = f"x_split_bind.p{seat}.{index}"
             page(target, label, "dc_split_capture.txt")
-            rows.append((label,target,((index//7)-.5)*795,((index%7)-3)*84,
+            rows.append((label,target,((index//8)-.5)*795,((index%8)-3.5)*78,
                          784,76,f"binding{index}"))
         cards(f"x_split_screen.keys{seat}", f"DCSPLIT_KEYS{seat}", rows)
     capture = panel([("DCSPLIT_PRESS_KEY","",0,0,1150,165,"capture")])
     write("newui/panels/dc_split_capture.txt", capture.replace(b'ATTRIBUTE("LINK" "")', b'ATTRIBUTE("VISITABLE" "CanVisit=No")'))
+    cards("x_split_screen.devices","DCSPLIT_DEVICES",[
+        (" ",f"x_split_pad.seat{seat}",(seat-1.5)*806,0,792,164,f"pad{seat}")
+        for seat in (1,2)], title_names=("dc_split_name1", "dc_split_name2"))
+    for seat in (1,2):
+        page(f"x_split_pad.seat{seat}","DCSPLIT_DEVICES","dc_split_action.txt")
+    for count in range(9):
+        cards(f"x_split_pad.list{count}","DCSPLIT_DEVICES",[
+            (" ",f"x_split_pad.pick{i}",0,(i-count/2)*68,1340,62,f"option{i}")
+            for i in range(count+1)])
+        page(f"x_split_pad.pick{count}","DCSPLIT_DEVICES","dc_split_action.txt")
     choices = {
-        "devices": ("DCSPLIT_DEVICES", ["DCSPLIT_AUTO", "DCSPLIT_KB_PAD",
-                                             "DCSPLIT_PAD_KB", "DCSPLIT_PADS", "DCSPLIT_SHARED_KB"]),
+        **{f"gear{seat}": ("DCSPLIT_GEARBOXES", ["DCSPLIT_GEAR_AUTO", "DCSPLIT_GEAR_MANUAL"]) for seat in (1, 2)},
         "layout": ("DCSPLIT_LAYOUT", ["WASD", "DCSPLIT_ARROWS"]),
     }
     write("newui/panels/dc_split_action.txt",panel(()))
@@ -126,10 +140,13 @@ def prepare_setup(game, write):
             page(action, title, "dc_split_action.txt")
             tiles.append((label,action,0,(i-(len(choices_for_field)-1)/2)*105,1120,88,None))
         cards("x_split_screen."+field,title,tiles)
-    for action in ("edit_name1","edit_name2","start"):
+    for action in ("edit_name1","edit_name2","reselect","start"):
         page("x_split_screen."+action,"Split Screen","dc_split_action.txt")
     page("x_split_screen.garage1","DC_GARAGE_1","vehicleselect.txt",
          "FreeplayVehicleSelect","vehicle_select_background")
     page("x_split_screen.garage2","DC_GARAGE_2","vehicleselect.txt",
          "FreeplayVehicleSelect","vehicle_select_background")
+    for seat in (1, 2):
+        page(f"x_split_screen.paint{seat}", f"DC_GARAGE_{seat}", "x_vehicleselect_livery.txt",
+             "FreeplayLivery", "vehicle_select_background")
     return ("\r\n"+"\r\n".join(pages)+"\r\n").encode("utf-8")

@@ -102,11 +102,11 @@ def main():
             raise ValueError('Installed file differs from the tested MVP: ' + path)
         return localized[path] if path in localized else (game / path).read_bytes()
     write_payload(work / 'payload.zip', expected.keys() | localized.keys(), read,
-                  expected, game, game / 'mods/split-screen/DriveClub.stock.exe')
+                  expected, game, game / 'mods/split-screen/DriveClub.stock.exe', version='0.1.0')
 
 
-def write_payload(output, paths, read, previous, assets, original_launcher):
-    manifest = dict(version='0.1.0', files={}, assets={}, upgrade_from=previous)
+def write_payload(output, paths, read, previous, assets, original_launcher, version='0.2.0'):
+    manifest = dict(version=version, files={}, assets={}, upgrade_from=previous)
     with ZipFile(output, 'w', ZIP_DEFLATED, compresslevel=9) as z:
         for path in sorted(paths):
             target = read(path)

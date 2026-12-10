@@ -28,6 +28,21 @@ static struct {
     {"binding10",0x20b6ae26,0xd10967f5,""},
     {"binding11",0x57b19eb0,0xa60e5763,""},
     {"binding12",0xceb8cf0a,0x3f0706d9,""},
+    {"gear1",0x9ab12a7d,0x556aae46,""},
+    {"gear2",0x03b87bc7,0xcc63fffc,""},
+    {"binding13",0xb9bfff9c,0x4800364f,""},
+    {"binding14",0x27db6a3f,0xd664a3ec,""},
+    {"pad1",0x59969803,0x03e91afd,""},
+    {"pad2",0xc09fc9b9,0x9ae04b47,""},
+    {"option0",0xf49a263f,0x8f3423a7,""},
+    {"option1",0x839d16a9,0xf8331331,""},
+    {"option2",0x1a944713,0x613a428b,""},
+    {"option3",0x6d937785,0x163d721d,""},
+    {"option4",0xf3f7e226,0x8859e7be,""},
+    {"option5",0x84f0d2b0,0xff5ed728,""},
+    {"option6",0x1df9830a,0x66578692,""},
+    {"option7",0x6afeb39c,0x1150b604,""},
+    {"option8",0xfa41ae0d,0x81efab95,""},
     {"capture",0x40846a77,0x00444f27,""},
     {"keyswho1",0xbe2f3b9b,0xd504aa4a,""},
     {"keyswho2",0x27266a21,0x4c0dfbf0,""}
@@ -221,6 +236,7 @@ static int menu_set_rain(const char *preset) {
 
 static void menu_clear_scene(int leaving_event) {
 #ifdef DC_NATIVE_MENU
+    menu_gear_reset();
     InterlockedIncrement(&menu_scene_generation);
     InterlockedExchangePointer(&menu_reconstructed_view,NULL);
 #endif
@@ -268,7 +284,7 @@ static int menu_settings_command(void *lua,const char *command,MenuLuaStringFn g
         unsigned char *flow=menu_freeplay();
         menu_flow_active=flow && menu_flow_install();
         menu_garage_seat=menu_grid_armed=menu_return_to_split=0;
-        menu_first_garage=NULL;
+
         if(menu_flow_active) {
             typedef __attribute__((sysv_abi)) void (*SetEvent)(void *,int);
             ((SetEvent)0x800190d60)(flow,0);
@@ -330,7 +346,7 @@ static int menu_settings_command(void *lua,const char *command,MenuLuaStringFn g
     if(!strcmp(command,"start_mode")) {
         int ready=1;
 #ifdef DC_NATIVE_MENU
-        ready=camera_installed==1 &&
+        ready=camera_installed==1 && menu_gear_install() &&
             (InterlockedCompareExchange(&menu_race_active,0,0) || menu_adjust_viewports(1));
         if(ready) {
             InterlockedExchange(&env_stopped,0);
@@ -366,6 +382,26 @@ static int menu_settings_command(void *lua,const char *command,MenuLuaStringFn g
         return 1;
     }
 #ifdef DC_NATIVE_MENU
+    if(!strcmp(command,"pad_scan")) { menu_scan_pads(); return 0; }
+    if(!strcmp(command,"pad_entry") && arg) {
+        int i=atoi(arg);
+        if(i<0 || i>=MENU_PADS || !menu_pads[i].handle) return 0;
+        menu_lua_push_string(lua,menu_pads[i].key);
+        menu_lua_push_string(lua,menu_pads[i].name);
+        return 2;
+    }
+    if(!strcmp(command,"pad_current") && arg) {
+        int i=atoi(arg)-1;
+        if(i<0 || i>1) return 0;
+        menu_lua_push_string(lua,menu_race_keys[i]);
+        return 1;
+    }
+    if(!strcmp(command,"pad_pair") && arg && value) {
+        snprintf(menu_preferred[0],sizeof menu_preferred[0],"%s",arg);
+        snprintf(menu_preferred[1],sizeof menu_preferred[1],"%s",value);
+        menu_input_begin();
+        return 0;
+    }
     if(!strcmp(command,"read")) return menu_profile_value(lua,arg,NULL);
     if(!strcmp(command,"save") && value) return menu_profile_value(lua,arg,value);
     if(!strcmp(command,"capture_begin")) {
@@ -402,6 +438,11 @@ static int menu_settings_command(void *lua,const char *command,MenuLuaStringFn g
 #endif
     if(!arg || !value) return 0;
 #ifdef DC_NATIVE_MENU
+    if(!strcmp(command,"gearboxes")) {
+        menu_manual[0]=!strcmp(arg,"1");
+        menu_manual[1]=!strcmp(value,"1");
+        return 0;
+    }
     if(!strcmp(command,"bindings")) {
         int devices=atoi(arg),layout=atoi(value);
         if(devices>=0 && devices<=4 && layout>=0 && layout<=1) {

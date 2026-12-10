@@ -19,7 +19,7 @@ static int split_rumble_port(int seat) {
     const int port=camera_packet.active && !(camera_packet.keyboard_mask&(1u<<seat))
         ? camera_packet.gamepad_ports[seat] : -1;
     ReleaseSRWLockShared(&camera_lock);
-    return port>=0 && port<4?port:-1;
+    return port>0?port:-1;
 #else
     if(seat!=1) return -2;
     AcquireSRWLockShared(&camera_lock);
@@ -36,6 +36,9 @@ static __attribute__((sysv_abi)) int split_rumble_type(void *manager,int seat) {
     return split_rumble_original_type(manager,seat);
 }
 
+#ifdef DC_NATIVE_MENU
+static void menu_pad_vibrate(int instance,WORD low,WORD high);
+#endif
 static WORD split_rumble_strength(float value) {
     return isfinite(value)?(WORD)(fmaxf(0,fminf(1,value))*65535.0f+0.5f):0;
 }
@@ -53,6 +56,9 @@ static __attribute__((sysv_abi)) void split_rumble_send(void *manager,int seat,f
         return;
     }
     if(port<0 || !racer_effect) return;
+#ifdef DC_NATIVE_MENU
+    menu_pad_vibrate(port,split_rumble_strength(low),split_rumble_strength(high));
+#else
     const SplitRumbleMotors motors={split_rumble_strength(low),split_rumble_strength(high)};
     const int vibrating=motors.low || motors.high;
     AcquireSRWLockExclusive(&split_rumble_lock);
@@ -73,6 +79,7 @@ static __attribute__((sysv_abi)) void split_rumble_send(void *manager,int seat,f
 #endif
     }
     ReleaseSRWLockExclusive(&split_rumble_lock);
+#endif
 }
 
 static void split_rumble_poll(void) {
@@ -90,14 +97,17 @@ static void split_rumble_poll(void) {
         static const unsigned char send_head[]={0x55,0x48,0x89,0xe5,0x53,0x50,0xc5,0xfa,0x11,0x4d,0xf4,0xc5,0xfa,0x11,0x45,0xf0};
         const uintptr_t type=0x800d917b0,send=0x800d917c0;
         if(memcmp((const void *)type,type_head,sizeof(type_head)) || memcmp((const void *)send,send_head,sizeof(send_head))) return;
+#ifndef DC_NATIVE_MENU
         HMODULE module=LoadLibraryExW(L"xinput1_4.dll",NULL,LOAD_LIBRARY_SEARCH_SYSTEM32);
         if(!module) return;
         split_rumble_xinput=(SplitXInputSetFn)GetProcAddress(module,"XInputSetState");
         if(!split_rumble_xinput) return;
+#endif
         split_rumble_original_send=(SplitRumbleSendFn)camera_detour(send,(void *)split_rumble_send,sizeof(send_head),0);
         if(split_rumble_original_send)
             split_rumble_original_type=(SplitRumbleTypeFn)camera_detour(type,(void *)split_rumble_type,sizeof(type_head),0);
     }
+#ifndef DC_NATIVE_MENU
     const int first=split_rumble_port(0),second=split_rumble_port(1);
     AcquireSRWLockExclusive(&split_rumble_lock);
     for(int port=0;port<4;port++) if(split_rumble_last_send[port] &&
@@ -107,4 +117,5 @@ static void split_rumble_poll(void) {
         split_rumble_last_send[port]=0;
     }
     ReleaseSRWLockExclusive(&split_rumble_lock);
+#endif
 }

@@ -46,7 +46,7 @@ function OnEnterState(...)
     end
   else
     updatePlayers = assert(loadfile("splitscreen_live_controls.lua.bin"))()(
-      race.cars, race.laps, report, stockHud, finish, nativeInput, race.cameraDown)
+      race.cars, race.laps, report, stockHud, finish, nativeInput, race.cameraDown, race.manual)
   end
 end
 

@@ -10,7 +10,7 @@
 static ULONGLONG start,last;
 #ifdef DC_NATIVE_MENU
 static LONG menu_race_active;
-static LONG menu_primary_pad_triggers;
+static void *volatile menu_primary_handle;
 static LONG menu_frontend_ready;
 #include "experiments/native-menu/menu_graphics.inc"
 #endif

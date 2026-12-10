@@ -17,7 +17,7 @@ static int menu_profile_value(void *lua,const char *key,const char *value) {
     wchar_t file[MAX_PATH],field[32],wide[256];
     int ok=0;
     if(!key || (strcmp(key,"name1") && strcmp(key,"name2") && strcmp(key,"devices") &&
-       strcmp(key,"layout") && strcmp(key,"keys1") && strcmp(key,"keys2"))) return 0;
+       strcmp(key,"gear1") && strcmp(key,"gear2") && strcmp(key,"pad_pair") && strcmp(key,"layout") && strcmp(key,"keys1") && strcmp(key,"keys2"))) return 0;
     if(!menu_profile_path(file) || !MultiByteToWideChar(CP_UTF8,0,key,-1,field,32)) return 0;
     if(!value) {
         if(!GetPrivateProfileStringW(L"Split Screen",field,L"",wide,256,file)) return 0;

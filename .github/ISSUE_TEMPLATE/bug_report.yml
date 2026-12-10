@@ -6,7 +6,7 @@ body:
     id: version
     attributes:
       label: Mod and Windows versions / Версии мода и Windows
-      placeholder: "v0.1.0, Windows 11"
+      placeholder: "v0.2.0, Windows 11"
     validations:
       required: true
   - type: textarea
