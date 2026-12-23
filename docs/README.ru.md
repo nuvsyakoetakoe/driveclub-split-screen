@@ -6,7 +6,7 @@
 
 [![Релиз](https://img.shields.io/github/v/release/nuvsyakoetakoe/driveclub-split-screen?label=release)](https://github.com/nuvsyakoetakoe/driveclub-split-screen/releases/latest) [![Загрузки](https://img.shields.io/github/downloads/nuvsyakoetakoe/driveclub-split-screen/total)](https://github.com/nuvsyakoetakoe/driveclub-split-screen/releases) [![Лицензия](https://img.shields.io/badge/license-GPLv2-blue)](../LICENSE)
 
-**[Скачать мод](https://github.com/nuvsyakoetakoe/driveclub-split-screen/releases/latest/download/DRIVECLUB-Split-Screen-0.1.0-Windows-x64.zip)** · [Установка](#установка) · [Сообщить об ошибке](#сообщить-об-ошибке) · **[English](../README.md)**
+**[Скачать мод](https://github.com/nuvsyakoetakoe/driveclub-split-screen/releases/latest)** · [Установка](#установка) · [Сообщить об ошибке](#сообщить-об-ошибке) · **[English](../README.md)**
 
 <p align="center">
   Если вам нравится мод, буду благодарен за поддержку. Спасибо!<br><br>
@@ -35,7 +35,7 @@ Windows x64, **порт DRIVECLUB 0.4.2**, установленная игра *
 ## Установка
 
 1. Закройте игру и лаунчер.
-2. Скачайте **DRIVECLUB-Split-Screen-0.1.0-Windows-x64.zip** из [последнего релиза](https://github.com/nuvsyakoetakoe/driveclub-split-screen/releases/latest).
+2. Скачайте **ZIP-архив для Windows x64** из [последнего релиза](https://github.com/nuvsyakoetakoe/driveclub-split-screen/releases/latest).
 3. Распакуйте весь ZIP в отдельную папку. Сохраните установщик для удаления мода.
 4. Откройте **SplitScreen-Setup.exe**, выберите **Русский** и нажмите **Установить**.
 5. Выберите **DriveClub.exe** в папке порта и дождитесь сообщения об установке. Установщик сохранит резервную копию исходного лаунчера.

@@ -6,7 +6,7 @@ Race with a friend on the same PC.
 
 [![Release](https://img.shields.io/github/v/release/nuvsyakoetakoe/driveclub-split-screen?label=release)](https://github.com/nuvsyakoetakoe/driveclub-split-screen/releases/latest) [![Downloads](https://img.shields.io/github/downloads/nuvsyakoetakoe/driveclub-split-screen/total)](https://github.com/nuvsyakoetakoe/driveclub-split-screen/releases) [![License](https://img.shields.io/badge/license-GPLv2-blue)](LICENSE)
 
-**[Download Mod](https://github.com/nuvsyakoetakoe/driveclub-split-screen/releases/latest/download/DRIVECLUB-Split-Screen-0.1.0-Windows-x64.zip)** · [Installation](#installation) · [Report a bug](#report-a-bug) · **[Русский](docs/README.ru.md)**
+**[Download Mod](https://github.com/nuvsyakoetakoe/driveclub-split-screen/releases/latest)** · [Installation](#installation) · [Report a bug](#report-a-bug) · **[Русский](docs/README.ru.md)**
 
 <p align="center">
   If you enjoy the mod, I'd be grateful for your support. Thank you!<br><br>
@@ -35,7 +35,7 @@ Windows x64, **DRIVECLUB port 0.4.2**, and an installed copy of **CUSA00003 with
 ## Installation
 
 1. Close the game and its launcher.
-2. Download **DRIVECLUB-Split-Screen-0.1.0-Windows-x64.zip** from [Releases](https://github.com/nuvsyakoetakoe/driveclub-split-screen/releases/latest).
+2. Download the **Windows x64 ZIP** from [Releases](https://github.com/nuvsyakoetakoe/driveclub-split-screen/releases/latest).
 3. Extract the ZIP to a separate folder. Keep the installer for removal.
 4. Open **SplitScreen-Setup.exe**, click **Install**, and select **DriveClub.exe** in your port installation. Setup backs up the original launcher.
 5. After setup confirms installation, start the game through the same **DriveClub.exe**.
