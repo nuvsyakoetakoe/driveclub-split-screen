@@ -10,8 +10,9 @@ typedef struct {
 typedef struct {
     float size[2],jitter[2];
     uint32_t offsets[4];
+    float eye_shift[4]; /* Additional constants in 0.5.1. */
 } MenuMotionPush;
-_Static_assert(sizeof(MenuTaaInputs)==88 && sizeof(MenuMotionPush)==32,"DRIVECLUB TAA inputs");
+_Static_assert(sizeof(MenuTaaInputs)==88 && sizeof(MenuMotionPush)==48,"DRIVECLUB TAA inputs");
 
 static void (*menu_original_taa)(void *,uint32_t,uint32_t,uint32_t,uint32_t,const MenuTaaInputs *);
 static void (*menu_original_reconstruct)(void *,uint32_t,uint32_t,uint32_t,uint64_t,bool);
@@ -71,6 +72,11 @@ static void (*menu_original_redirect)(void*,const void*,void*,void*);
 static void menu_redirect(void *aa,const void *mapping,void *view,void *layout) {
     menu_original_redirect(aa,mapping,view,layout);
     if(menu_late.in_draw && menu_late.action) {
+        if(menu_aa.valid==0x370) {
+            LONG64 size;
+            memcpy(&size,(unsigned char*)aa+menu_aa.valid-sizeof(size),sizeof(size));
+            InterlockedExchange64(&menu_display_size,size);
+        }
         InterlockedExchangePointer(&menu_reconstructed_view,*(void**)view);
     }
 }
@@ -103,7 +109,7 @@ static void menu_taa(void *aa,uint32_t color,uint32_t depth,uint32_t output,uint
 #ifdef DC_FEEDBACK_QA
         if(menu_pass_counts.active) InterlockedIncrement(&menu_pass_counts.taa);
 #endif
-        int mode=*(const int*)((const unsigned char*)aa+0x1dc);
+        int mode=*(const int*)((const unsigned char*)aa+menu_aa.mode);
         if(menu_motion.applied_mode!=mode ||
            menu_motion.depth!=depth || menu_motion.gbuffer!=gbuffer) {
             menu_motion.count=0;
@@ -185,7 +191,7 @@ static void menu_motion_resolve(void *aa,uint32_t color,uint32_t depth,uint32_t 
     if(menu_pass_counts.active) InterlockedIncrement(&menu_pass_counts.resolve);
 #endif
     menu_original_reconstruct(aa,color,depth,output,jitter,upscale);
-    if(upscale && menu_motion.compositing && *((const unsigned char*)aa+0x1a8)) {
+    if(upscale && menu_motion.compositing && *((const unsigned char*)aa+menu_aa.valid)) {
         menu_display_pair.aa=aa;
         menu_display_pair.color=color;
         menu_display_pair.epoch=menu_display_epoch;
@@ -208,8 +214,8 @@ static void menu_motion_reconstruct(void *aa,uint32_t color,uint32_t depth,uint3
     menu_late.aa=aa;
     menu_late.action=menu_late.waiting?2:1;
     if(menu_late.action==1) {
-        ((unsigned char*)aa)[0x1a8]=0;
-        *(uint32_t*)((unsigned char*)aa+0x1ac)=color;
+        ((unsigned char*)aa)[menu_aa.valid]=0;
+        *(uint32_t*)((unsigned char*)aa+menu_aa.color)=color;
         return;
     }
     menu_late.waiting=0;
@@ -222,46 +228,46 @@ static void menu_draw_record(void *raster,void *pipeline,const void *draw,bool i
     menu_late.in_draw=0;
     if(!menu_late.action) return;
     unsigned char *state=menu_late.aa;
-    state[0x1a8]=0;
+    state[menu_aa.valid]=0;
     menu_display_pair.armed=0;
     if(menu_late.action==1) {
         menu_late.waiting=1;
-        state[0x1b0]=1;
+        state[menu_aa.pending]=1;
     }
 }
 
 static void menu_motion_install(void) {
     if(menu_original_taa || camera_installed!=1) return;
-    /* DriveAA::OnTaa and DriveAA::Reconstruct in the checked Windows 0.4.2 executable. */
     const uintptr_t base=(uintptr_t)GetModuleHandleW(NULL);
+    static const unsigned char head[]={0x55,0x41,0x57,0x41,0x56,0x41,0x55,0x41,0x54,0x56,0x57,0x53,
+        0x48,0x81,0xec,0x28,0x01,0,0};
     static const unsigned char copy_call[]={0x41,0xb8,1,0,0,0,0xff,0xd0};
-    if(!memcmp((void*)(base+0x25a2be),copy_call,sizeof(copy_call)))
-        menu_taa_copy_return=base+0x25a2c6;
-    static const unsigned char taa_head[]={0x55,0x41,0x57,0x41,0x56,0x41,0x55,0x41,0x54,0x56,0x57,0x53,
-        0x48,0x81,0xec,0x28,0x01,0x00,0x00};
-    static const unsigned char reconstruct_head[]={0x55,0x41,0x57,0x41,0x56,0x41,0x55,0x41,0x54,0x56,0x57,0x53,
-        0x48,0x81,0xec,0x08,0x09,0x00,0x00};
-    if(memcmp((const void *)(base+0x259fc0),taa_head,sizeof(taa_head)) ||
-       memcmp((const void *)(base+0x163d00),reconstruct_head,sizeof(reconstruct_head))) return;
-    menu_original_reconstruct=(void (*)(void *,uint32_t,uint32_t,uint32_t,uint64_t,bool))camera_detour(base+0x163d00,
-        (void *)menu_motion_reconstruct,sizeof(reconstruct_head),0);
-    if(menu_original_reconstruct)
-        menu_original_taa=(void (*)(void *,uint32_t,uint32_t,uint32_t,uint32_t,const MenuTaaInputs *))camera_detour(
-            base+0x259fc0,(void *)menu_taa,sizeof(taa_head),0);
-    if(menu_original_taa) {
-        menu_composite_install(base);
-        static const unsigned char draw_head[]={0x55,0x41,0x57,0x41,0x56,0x41,0x55,0x41,0x54,0x56,0x57,0x53,
-            0x48,0x81,0xec,0xc8,0x02,0,0};
-        if(!memcmp((void*)(base+0x1eb80),draw_head,sizeof(draw_head)))
-            menu_original_draw_record=(void (*)(void *,void *,const void *,bool,uint32_t))camera_detour(
-                base+0x1eb80,(void*)menu_draw_record,sizeof(draw_head),0);
-        unsigned char redirect_head[sizeof(draw_head)];
-        memcpy(redirect_head,draw_head,sizeof(draw_head));
-        redirect_head[16]=0;
-        if(!memcmp((void*)(base+0x415920),redirect_head,sizeof(redirect_head)))
-            menu_original_redirect=(void (*)(void*,const void*,void*,void*))camera_detour(
-                base+0x415920,(void*)menu_redirect,sizeof(draw_head),0);
+    const int modern=!memcmp((void*)(base+0xcb330),head,sizeof(head));
+    const uintptr_t taa=base+(modern?0xcb330:0x259fc0);
+    const uintptr_t reconstruct=base+(modern?0xcbe80:0x163d00);
+    const uintptr_t draw=base+(modern?0xd94a0:0x1eb80);
+    const uintptr_t redirect=base+(modern?0x147ce0:0x415920);
+    const uintptr_t copy=base+(modern?0xcb6be:0x25a2be);
+    const uintptr_t functions[]={taa,reconstruct,draw,redirect};
+    const uint32_t frames[]={0x128,modern?0x928:0x908,modern?0xf38:0x2c8,0xc8};
+    for(int i=0;i<4;i++) {
+        unsigned char expected[sizeof(head)];
+        memcpy(expected,head,sizeof(head));
+        memcpy(expected+15,&frames[i],4);
+        if(memcmp((const void*)functions[i],expected,sizeof(expected))) return;
     }
+    if(memcmp((void*)copy,copy_call,sizeof(copy_call))) return;
+    if(modern) menu_aa=(MenuAaLayout){0x370,0x374,0x378,0x3a4,0x3b4,6,48};
+    menu_taa_copy_return=copy+sizeof(copy_call);
+    menu_original_reconstruct=(__typeof__(menu_original_reconstruct))camera_detour(reconstruct,
+        (void *)menu_motion_reconstruct,sizeof(head),0);
+    if(!menu_original_reconstruct) return;
+    menu_original_taa=(__typeof__(menu_original_taa))camera_detour(taa,(void *)menu_taa,sizeof(head),0);
+    if(!menu_original_taa) return;
+    menu_original_draw_record=(__typeof__(menu_original_draw_record))camera_detour(draw,(void*)menu_draw_record,sizeof(head),0);
+    menu_original_redirect=(__typeof__(menu_original_redirect))camera_detour(redirect,(void*)menu_redirect,sizeof(head),0);
+    if(modern) menu_composite_install_051(base);
+    else menu_composite_install(base);
 }
 
 static int menu_motion_spirv_name(const uint32_t *code,size_t size,const char *name) {
@@ -298,12 +304,15 @@ static VkResult VKAPI_CALL menu_motion_create_shader(VkDevice device,const VkSha
      * the existing pixel bounds check lets the shared 8-row workgroup at the
      * seam be dispatched twice without either camera writing the other's rows.
      * Ordinary dispatches set the spare word to zero. */
-    if(info->codeSize==2715*sizeof(uint32_t)) {
+    const size_t words=info->codeSize/sizeof(uint32_t);
+    if(words==2715 || words==2429) {
         uint64_t hash=14695981039346656037ULL;
-        for(size_t i=0;i<2715;i++) hash=(hash^info->pCode[i])*1099511628211ULL;
-        if(hash==0x2c9e48aa06c08f62ULL) {
+        for(size_t i=0;i<words;i++) hash=(hash^info->pCode[i])*1099511628211ULL;
+        if((words==2715 && hash==0x2c9e48aa06c08f62ULL) ||
+           (words==2429 && hash==0xf39acb32b0e4439aULL)) {
+            const size_t insert=words==2715?1235:1124;
             uint32_t code[2800],id=info->pCode[3];
-            memcpy(code,info->pCode,1235*sizeof(*code));
+            memcpy(code,info->pCode,insert*sizeof(*code));
             uint32_t ops[]={
                 6u<<16|65,41,id,38,39,95,       /* offsets.w */
                 4u<<16|61,6,id+1,id,
@@ -319,9 +328,9 @@ static VkResult VKAPI_CALL menu_motion_create_shader(VkDevice device,const VkSha
                 5u<<16|166,114,id+11,131,id+10,
             };
             size_t added=sizeof(ops)/sizeof(*ops);
-            memcpy(code+1235,ops,sizeof(ops));
-            memcpy(code+1235+added,info->pCode+1235,(2715-1235)*sizeof(*code));
-            code[1244+added]=id+11; /* y bounds input to the existing OpPhi */
+            memcpy(code+insert,ops,sizeof(ops));
+            memcpy(code+insert+added,info->pCode+insert,(words-insert)*sizeof(*code));
+            code[insert+9+added]=id+11; /* y bounds input to the existing OpPhi */
             code[3]=id+12;
             VkShaderModuleCreateInfo bounded=*info;
             bounded.pCode=code;
@@ -358,9 +367,9 @@ static VkResult VKAPI_CALL menu_motion_create_pipeline(VkDevice device,VkPipelin
 static void VKAPI_CALL menu_motion_descriptors(VkCommandBuffer cmd,VkPipelineBindPoint point,VkPipelineLayout layout,
         uint32_t set,uint32_t count,const VkWriteDescriptorSet *writes) {
     if(menu_motion.compositing && point==VK_PIPELINE_BIND_POINT_COMPUTE && layout==menu_motion_layout &&
-       set==0 && count==7) {
+       set==0 && count==menu_aa.descriptors) {
         int matches=1;
-        for(uint32_t i=0;i<7;i++) {
+        for(uint32_t i=0;i<menu_aa.descriptors;i++) {
             if(writes[i].dstBinding!=i || writes[i].descriptorCount!=1) matches=0;
             if(i<3) {
                 const VkDescriptorBufferInfo *expected=&menu_motion.inputs[1].buffers[i];
@@ -379,7 +388,7 @@ static void VKAPI_CALL menu_motion_descriptors(VkCommandBuffer cmd,VkPipelineBin
 static void VKAPI_CALL menu_motion_constants(VkCommandBuffer cmd,VkPipelineLayout layout,
         VkShaderStageFlags stages,uint32_t offset,uint32_t size,const void *data) {
     if(menu_motion.compositing && layout==menu_motion_layout && stages==VK_SHADER_STAGE_COMPUTE_BIT &&
-       !offset && size==sizeof(MenuMotionPush)) memcpy(&menu_motion.push,data,sizeof(MenuMotionPush));
+       !offset && size==menu_aa.push_size) memcpy(&menu_motion.push,data,size);
     menu_scene_constants(cmd,layout,stages,offset,size,data);
     menu_original_motion_constants(cmd,layout,stages,offset,size,data);
 }
@@ -392,7 +401,7 @@ static void VKAPI_CALL menu_motion_dispatch(VkCommandBuffer cmd,uint32_t x,uint3
         if(menu_original_dispatch_base && middle && (height%16==0 || menu_bounded_layout==menu_motion_layout) && y==(height+7)/8 && z==1 &&
            !memcmp(menu_motion.inputs[1].offsets,menu_motion.push.offsets,3*sizeof(uint32_t))) {
             VkWriteDescriptorSet writes[7]={0};
-            for(int i=0;i<7;i++) writes[i]=(VkWriteDescriptorSet){
+            for(int i=0;i<menu_aa.descriptors;i++) writes[i]=(VkWriteDescriptorSet){
                 .sType=VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,.dstBinding=(uint32_t)i,.descriptorCount=1,
                 .descriptorType=i<3?VK_DESCRIPTOR_TYPE_STORAGE_BUFFER:i<5?VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE:
                     VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,
@@ -401,13 +410,13 @@ static void VKAPI_CALL menu_motion_dispatch(VkCommandBuffer cmd,uint32_t x,uint3
             };
             if(middle%8) {
                 menu_motion.push.offsets[3]=middle;
-                menu_original_motion_constants(cmd,menu_motion_layout,VK_SHADER_STAGE_COMPUTE_BIT,0,sizeof(MenuMotionPush),&menu_motion.push);
+                menu_original_motion_constants(cmd,menu_motion_layout,VK_SHADER_STAGE_COMPUTE_BIT,0,menu_aa.push_size,&menu_motion.push);
                 menu_motion.push.offsets[3]=(uint32_t)-(int32_t)middle;
             }
             menu_original_dispatch_base(cmd,0,lower,0,x,y-lower,z);
-            menu_original_motion_descriptors(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,menu_motion_layout,0,7,writes);
+            menu_original_motion_descriptors(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,menu_motion_layout,0,menu_aa.descriptors,writes);
             memcpy(menu_motion.push.offsets,menu_motion.inputs[0].offsets,3*sizeof(uint32_t));
-            menu_original_motion_constants(cmd,menu_motion_layout,VK_SHADER_STAGE_COMPUTE_BIT,0,sizeof(MenuMotionPush),&menu_motion.push);
+            menu_original_motion_constants(cmd,menu_motion_layout,VK_SHADER_STAGE_COMPUTE_BIT,0,menu_aa.push_size,&menu_motion.push);
             menu_original_dispatch_base(cmd,0,0,0,x,upper,z);
             static LONG reported;
             if(!InterlockedExchange(&reported,1)) puts("Split graphics: routed each native TAA view into its half of motion buffer");

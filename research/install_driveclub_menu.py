@@ -10,6 +10,7 @@ import tempfile
 from driveclub_mirrors import prepare_mirrors
 from driveclub_native_menu import prepare_menu, prepare_menu_race
 from driveclub_probe import test_assets
+from driveclub_release.ports import PORTS
 from driveclub_stock_hud import prepare_stock_hud
 
 
@@ -17,11 +18,15 @@ REPO = Path(__file__).resolve().parents[1]
 MENU = REPO / "research/dc_render/experiments/native-menu"
 GAME = REPO / "DRIVECLUB MOD/DRIVECLUB"
 BUILD = REPO / "output/driveclub-native-menu"
-SUPPORTED = {
-    "DriveClub.exe": "3411aa1b4943c40273b2d5cbb51e20c1656eb4dd44a1b4177eccda2048df00ce",
-    "runtime/DriveClubGame.exe": "fb2f88b6b016a91a8390a98250a86ace74aa2dd84d5e30031eb8be0fe076e400",
-    "data/prep/boot-linked.bin": "cb2ae1d90e240bde81ff2bea048c4eb16a9287185afd05fa36fb32e4e7c88156",
-}
+
+
+def port_files(game):
+    version = (game / "version.txt").read_text(encoding="utf-8-sig").strip()
+    if version not in PORTS:
+        raise ValueError(f"Unsupported DRIVECLUB port: {version}")
+    return PORTS[version]
+
+
 ADDON = Path("mods/split-screen")
 MANIFEST = ADDON / "installed.json"
 BACKUP = ADDON / "DriveClub.stock.exe"
@@ -66,9 +71,10 @@ def install(game, assets):
     previous = json.loads(installed_path.read_text()) if installed_path.is_file() else {}
     if not previous and (game / GRAPHICS).exists():
         raise ValueError(f"Already in use: {game / GRAPHICS}")
-    if previous and digest(game / BACKUP) != SUPPORTED["DriveClub.exe"]:
+    files = port_files(game)
+    if previous and digest(game / BACKUP) != files["DriveClub.exe"]:
         raise ValueError("The original launcher backup does not match the supported build")
-    for relative, expected in SUPPORTED.items():
+    for relative, expected in files.items():
         if digest(game / relative) not in {expected, previous.get(relative)}:
             raise ValueError(f"Unsupported DRIVECLUB file: {game / relative}")
 
@@ -99,7 +105,7 @@ def uninstall(game):
     stamp = game / MANIFEST
     installed = json.loads(stamp.read_text(encoding="ascii"))
     backup = game / BACKUP
-    if digest(backup) != SUPPORTED["DriveClub.exe"]:
+    if digest(backup) != port_files(game)["DriveClub.exe"]:
         raise ValueError("The original launcher backup does not match the supported build")
     paths = []
     for relative, expected in installed.items():

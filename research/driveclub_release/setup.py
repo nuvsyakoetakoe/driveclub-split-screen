@@ -1,4 +1,4 @@
-"""DRIVECLUB Split Screen 0.2.0 offline installer for Windows."""
+"""DRIVECLUB Split Screen 0.2.1 offline installer for Windows."""
 # Copyright (C) 2026 nuvsyakoetakoe. SPDX-License-Identifier: GPL-2.0-only
 import argparse
 import contextlib
@@ -19,9 +19,8 @@ from zipfile import ZipFile
 from driveclub_probe import inflate
 from setup_text import translate
 
-STOCK = '3411aa1b4943c40273b2d5cbb51e20c1656eb4dd44a1b4177eccda2048df00ce'
-RUNTIME = 'fb2f88b6b016a91a8390a98250a86ace74aa2dd84d5e30031eb8be0fe076e400'
-BOOT = 'cb2ae1d90e240bde81ff2bea048c4eb16a9287185afd05fa36fb32e4e7c88156'
+from port_update import TARGET, CATALOG, plan_port, read_port, keep_backup, check_game, check_running
+
 BACKUP = 'mods/split-screen/DriveClub.stock.exe'
 STAMP = 'mods/split-screen/installed.json'
 VERSION = 'mods/split-screen/version.txt'
@@ -175,6 +174,8 @@ def commit(root, tx, plan, allowed):
             else:
                 p.parent.mkdir(parents=True, exist_ok=True)
                 os.replace(tx / ('new-%d' % n), p)
+        for rel, _, new in operations:
+            require(digest(checked(root, rel)) == new, 'Verification failed: ' + rel)
         (tx / 'done').touch()
     finally:
         recover(root, tx, allowed)
@@ -196,48 +197,52 @@ def exclusive(root):
         kernel.CloseHandle(ctypes.c_void_p(handle))
 
 
-def run(root, operation, bundle, language='en'):
+def run(root, operation, bundle, language='en', approved_port=None):
     root = root.resolve()
     require((root / LAUNCHER).is_file(), 'Select the folder containing DriveClub.exe')
     z = bundle
     manifest = json.loads(z.read('release.json'))
     hashes = {p: v['hash'] for p, v in manifest['files'].items()}
     changes_launcher = LAUNCHER in hashes
-    allowed = set(hashes) | {STAMP, VERSION, GRAPHICS}
+    allowed = set(hashes) | {STAMP, VERSION, GRAPHICS} | set(CATALOG)
     if changes_launcher:
         allowed.add(BACKUP)
     tx = checked(root, 'data/split-screen-setup-010.tmp')
     with exclusive(root):
+        check_running(root)
         recover(root, tx, allowed)
-        for rel in allowed:
+        port = read_port(root)
+        stock = CATALOG[LAUNCHER][port]
+        updating = operation == 'install' and port != TARGET
+        if updating:
+            require(approved_port == port, 'Confirm the port update first.')
+        for rel in allowed if updating else (set(hashes) | {STAMP, VERSION, GRAPHICS, BACKUP}):
             checked(root, rel)
         stamp = root / STAMP
         previous = json.loads(stamp.read_bytes()) if stamp.exists() else None
         if previous is not None:
-            require(previous in (hashes, manifest.get('upgrade_from')), 'A different Split Screen build is installed. Remove it with its own installer first.')
+            # An installer-only release can have identical game files.
+            matches = {v.split('-')[0] for v, known in manifest['upgrade_from'].items() if known == previous}
+            if previous == hashes:
+                matches.add(manifest['version'])
+            require(matches, 'A different Split Screen build is installed. Remove it with its own installer first.')
             if changes_launcher:
-                require(digest(root / BACKUP) == STOCK, 'Original launcher backup is missing or changed')
+                require(digest(root / BACKUP) == stock, 'Original launcher backup is missing or changed')
         if operation == 'remove' and previous is None:
-            print('Split Screen 0.2.0 is not installed here.')
-            return translate('Split Screen 0.2.0 is not installed here.', language)
-        # The overlay is live while a game is running. Check this installation only.
-        game_env = dict(os.environ, DC_SETUP_FOLDER=str(root))
-        status = subprocess.run(['powershell.exe', '-NoProfile', '-NonInteractive', '-Command',
-            "$r=$env:DC_SETUP_FOLDER+'\\'; foreach($p in Get-Process -Name DriveClub,DriveClubGame,DriveClub.Launcher,DriveClub.Backend,DriveClub.Native -ErrorAction SilentlyContinue){if($p.Path -and $p.Path.StartsWith($r,[StringComparison]::OrdinalIgnoreCase)){exit 1}}; exit 0"],
-            env=game_env, check=False, creationflags=subprocess.CREATE_NO_WINDOW)
-        require(status.returncode == 0, 'Close DRIVECLUB and its launcher before continuing.')
+            print('Split Screen 0.2.1 is not installed here.')
+            return translate('Split Screen 0.2.1 is not installed here.', language)
         plan = []
         def put(rel, blob):
             old = digest(root / rel)
             new = hashlib.sha256(blob).hexdigest() if blob is not None else None
             if old != new:
                 plan.append((rel, old, blob))
-        tag = b'0.2.0\n'
-        require(not (root / VERSION).exists() or (previous and (root / VERSION).read_bytes() == (tag if previous == hashes else b'0.1.0\n')), 'Version marker conflict')
+        tag = (manifest['version'] + '\n').encode('ascii')
+        require(not (root / VERSION).exists() or (previous and (root / VERSION).read_text(encoding='ascii').strip() in matches), 'Version marker conflict')
         for rel, expected in hashes.items():
             actual = digest(root / rel)
             if rel == LAUNCHER:
-                require(actual == (previous[rel] if previous else STOCK), 'Unsupported or modified DriveClub.exe')
+                require(actual == (previous[rel] if previous else stock), 'Unsupported or modified DriveClub.exe')
             elif previous is None:
                 require(actual is None, 'Existing mod file: ' + rel)
             else:
@@ -258,16 +263,18 @@ def run(root, operation, bundle, language='en'):
                 put(rel, None)
         else:
             if not changes_launcher:
-                require(digest(root / LAUNCHER) == STOCK, 'Requires original DriveClub.exe from port 0.4.2')
-            require((root / 'version.txt').read_text(encoding='utf-8-sig').strip() == '0.4.2', 'Requires Windows port 0.4.2')
-            require(digest(root / 'runtime/DriveClubGame.exe') == RUNTIME, 'Unsupported game runtime')
-            require(digest(root / 'data/prep/boot-linked.bin') == BOOT, 'Start a normal race in port 0.4.2 once, then close the game.')
+                require(digest(root / LAUNCHER) == stock, 'Requires original DriveClub.exe from the selected port')
+            check_game(root, port, digest)
             if previous is None:
                 require(not (root / BACKUP).exists(), 'Existing launcher backup')
                 require(not (root / GRAPHICS).exists(), 'Another mod owns mods/global.rpk')
             if previous is not None and digest(root / GRAPHICS):
                 require(owned_graphics(root, digest(root / GRAPHICS)), 'Existing graphics overlay has changed')
-            if changes_launcher and not previous:
+            if updating:
+                require(changes_launcher, 'Unexpected launcher patch')
+                new_stock = plan_port(root, port, checked, digest, plan)
+                put(BACKUP, new_stock)
+            elif changes_launcher and not previous:
                 put(BACKUP, (root / LAUNCHER).read_bytes())
 
             @lru_cache(None)
@@ -292,9 +299,12 @@ def run(root, operation, bundle, language='en'):
                 put(rel, blob)
             put(STAMP, json.dumps(hashes, indent=2).encode())
             put(VERSION, tag)
+        if updating:
+            backup = keep_backup(root, port, checked, digest, plan)
+            check_running(root)
         commit(root, tx, plan, allowed)
         if operation == 'remove':
-            print('Split Screen 0.2.0 removed.' + (' Original launcher restored.' if changes_launcher else ''))
+            print('Split Screen 0.2.1 removed.' + (' Original launcher restored.' if changes_launcher else ''))
             message = translate('Split Screen removed.', language)
             if changes_launcher:
                 message += ' ' + translate('Original launcher restored.', language)
@@ -302,7 +312,9 @@ def run(root, operation, bundle, language='en'):
                 message += '\n' + translate('Kept the modified mods/global.rpk file.', language)
             return message
         else:
-            print('Split Screen 0.2.0 installed and verified.')
+            print('Split Screen 0.2.1 installed and verified.')
+            if updating:
+                return translate('Port updated to 0.5.1. Split Screen installed. Open DriveClub.exe to play. Backup folder: ', language) + str(backup)
             return translate('Installation complete. Open DriveClub.exe and select Drive → Split Screen.', language)
 
 
@@ -310,24 +322,31 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('operation', nargs='?', choices=['install', 'remove'])
     parser.add_argument('--game', type=Path)
+    parser.add_argument('--update-from', choices=['0.4.2', '0.5.0'], help='Consent to update this exact version to 0.5.1')
     args = parser.parse_args()
+    approval = args.update_from
     root = args.game
     operation = args.operation
     interactive = operation is None
     language = 'en'
     if interactive:
         script = Path(__file__).with_name('setup-dialog.ps1').read_text(encoding='utf-8')
-        dialog = subprocess.run(['powershell.exe', '-NoProfile', '-STA', '-Command', script],
-                                capture_output=True, check=True, creationflags=subprocess.CREATE_NO_WINDOW)
-        if not dialog.stdout:
+        dialog = subprocess.Popen(['powershell.exe', '-NoProfile', '-STA', '-Command', script],
+                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, creationflags=subprocess.CREATE_NO_WINDOW)
+        line = dialog.stdout.readline()
+        if not line:
+            dialog.communicate()
+            if dialog.returncode:
+                raise ValueError('Could not open Setup.')
             return
-        selected = json.loads(dialog.stdout.decode('utf-8-sig'))
+        selected = json.loads(line.decode('utf-8-sig'))
         operation, game = selected['operation'], Path(selected['file'])
         language = selected['language']
+        approval = selected.get('approved')
         root = game.parent
     elif root is None:
         dialog = subprocess.run(['powershell.exe', '-NoProfile', '-STA', '-Command',
-            "Add-Type -AssemblyName System.Windows.Forms; $f=New-Object System.Windows.Forms.OpenFileDialog; $f.Title='DRIVECLUB 0.4.2 - Select DriveClub.exe'; $f.Filter='DriveClub.exe|DriveClub.exe'; if($f.ShowDialog() -eq 'OK'){[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false);[Console]::Write($f.FileName)}"],
+            "Add-Type -AssemblyName System.Windows.Forms; $f=New-Object System.Windows.Forms.OpenFileDialog; $f.Title='DRIVECLUB - Select DriveClub.exe'; $f.Filter='DriveClub.exe|DriveClub.exe'; if($f.ShowDialog() -eq 'OK'){[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false);[Console]::Write($f.FileName)}"],
             capture_output=True, check=True)
         if not dialog.stdout:
             return
@@ -335,8 +354,12 @@ def main():
     try:
         if interactive:
             require(game.name.casefold() == LAUNCHER.casefold(), 'Select DriveClub.exe.')
-        with ZipFile(Path(__file__).with_name('payload.zip')) as z:
-            message = run(root, operation, z, language)
+        try:
+            with ZipFile(Path(__file__).with_name('payload.zip')) as z:
+                message = run(root, operation, z, language, approval)
+        finally:
+            if interactive:
+                dialog.communicate(b'1')
     except Exception as exc:
         if not interactive:
             raise
@@ -344,7 +367,7 @@ def main():
         ctypes.windll.user32.MessageBoxW(None, translate(str(exc), language), 'DRIVECLUB Split Screen — ' + title, 0x10)
         sys.exit(1)
     if interactive:
-        ctypes.windll.user32.MessageBoxW(None, message, 'DRIVECLUB Split Screen 0.2.0', 0x40)
+        ctypes.windll.user32.MessageBoxW(None, message, 'DRIVECLUB Split Screen 0.2.1', 0x40)
 
 
 if __name__ == '__main__':

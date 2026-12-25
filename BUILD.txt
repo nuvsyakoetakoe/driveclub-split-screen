@@ -1,4 +1,4 @@
-DRIVECLUB Split Screen 0.2.0
+DRIVECLUB Split Screen 0.2.1
 Copyright (C) 2026 nuvsyakoetakoe
 
 Building on Windows x64
@@ -9,7 +9,7 @@ PATH), Vulkan-Headers 1.2.198 and an x64 Lua 5.1.5 compiler. Place the Lua
 compiler at .tools/luac51.exe. Its bytecode must use 64-bit size_t and
 double-precision numbers. The build reads matching game data from your own
 CUSA00003 installation with update 1.28. It also needs the original port
-0.4.2 launcher. The stock launcher backup created by Setup works too.
+0.5.1 launcher. The stock launcher backup created by Setup works too.
 
 1. Set these three paths to files and directories on your computer.
 
@@ -28,12 +28,14 @@ CUSA00003 installation with update 1.28. It also needs the original port
 3. Build the installer and assemble the distribution.
 
    python -m pip install PyInstaller==6.17.0
-   $build = 'output/driveclub-release-020'
-   $src = 'research/driveclub_release'
-   python -m PyInstaller --onefile --windowed --noupx --name SplitScreen-Setup --paths research --distpath "$build/dist" --workpath "$build/build" --add-data "$build/payload.zip;." --add-data "$src/setup-dialog.ps1;." "$src/setup.py"
-   python research/driveclub_release/package.py
+   Place the official Windows ZIP and the upstream source ZIP in the build root.
+   https://github.com/OverkillLabs3/driveclub-recomp/releases/download/v0.5.1/driveclub-recomp-0.5.1-win64.zip
+   https://codeload.github.com/OverkillLabs3/driveclub-recomp/zip/refs/tags/v0.5.1
 
-The ZIP is written to publish/driveclub-split-screen/0.2.0/. The original
+   python research/driveclub_release/freeze.py driveclub-recomp-0.5.1-win64.zip
+   python research/driveclub_release/package.py --port-source driveclub-recomp-0.5.1-source.zip
+
+The ZIP is written to publish/driveclub-split-screen/0.2.1/. The original
 port launcher source and its license are under research/upstream/.
 COPYING.txt contains the terms for the original mod code. The PNG menu
 artwork and corresponding BC7 texture inputs are in
@@ -45,6 +47,7 @@ research/dc_render/experiments/native-menu/art/.
 архива. Понадобятся Python 3.13 x64, PyInstaller 6.17, Zig 0.13.0,
 Vulkan-Headers 1.2.198 и компилятор Lua 5.1.5 x64 в .tools/luac51.exe.
 В первом шаге укажите папку со своими файлами game.ndx и gameNNN.dat
-версии игры 1.28, исходный лаунчер порта 0.4.2 и каталог заголовков
+версии игры 1.28, исходный лаунчер порта 0.5.1 и каталог заголовков
 Vulkan. Можно использовать резервную копию исходного лаунчера.
 Второй шаг собирает мод, третий — установщик и релизный ZIP.
+На третьем шаге поместите в корень сборки архив порта и исходники 0.5.1 по ссылкам выше. Используйте имена из команд.

@@ -36,7 +36,9 @@ def create_source(root, destination):
                  'menu_status', 'menu_cameras', 'live_controls', 'hud', 'pedals', 'stock_hud'):
         files.add(root / 'research' / ('driveclub_' + name + '.lua'))
     for name in ('build_from_source.py', 'build_payload.py', 'package.py', 'source_archive.py',
-                 'setup.py', 'setup-dialog.ps1', 'setup_text.py', 'upgrade-010.json',
+                 'setup.py', 'setup-dialog.ps1', 'setup_text.py', 'upgrade-010.json', 'upgrade-020.json', 'ports.py',
+                 'upgrade-021.json', 'upgrade-dev.json', 'port-files.json', 'port_update.py',
+                 'freeze.py', 'check_upgrade.py',
                  'README-en.txt', 'README-ru.txt', 'COPYING.txt', 'BUILD.txt'):
         files.add(release / name)
     destination.parent.mkdir(parents=True, exist_ok=True)

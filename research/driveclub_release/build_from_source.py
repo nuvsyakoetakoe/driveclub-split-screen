@@ -8,19 +8,20 @@ import subprocess
 import tempfile
 
 from build_payload import ROOT, write_payload
-from install_driveclub_menu import prepare_payload, SUPPORTED
+from install_driveclub_menu import prepare_payload
+from ports import PORTS
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--assets', type=Path, required=True, help='Directory containing game.ndx')
-    p.add_argument('--stock-launcher', type=Path, required=True, help='Original DriveClub.exe, port 0.4.2')
+    p.add_argument('--stock-launcher', type=Path, required=True, help='Original DriveClub.exe, port 0.5.1')
     p.add_argument('--vulkan-include', type=Path, required=True)
     p.add_argument('--zig', default='zig')
-    p.add_argument('--output', type=Path, default=ROOT / 'output/driveclub-release-020')
+    p.add_argument('--output', type=Path, default=ROOT / 'output/driveclub-release-021-offline')
     args = p.parse_args()
-    if hashlib.sha256(args.stock_launcher.read_bytes()).hexdigest() != SUPPORTED['DriveClub.exe']:
-        p.error('The original 0.4.2 launcher is required.')
+    if hashlib.sha256(args.stock_launcher.read_bytes()).hexdigest() != PORTS['0.5.1']['DriveClub.exe']:
+        p.error('The original 0.5.1 launcher is required.')
     native_dir = args.output.resolve()
     native_dir.mkdir(parents=True, exist_ok=True)
     render = ROOT / 'research/dc_render'
@@ -34,7 +35,9 @@ def main():
     subprocess.run([args.zig, 'cc', *target, '-O2', '-g', '-DNDEBUG', '-DDC_NATIVE_MENU',
                     '-DDC_FEEDBACK_QA', '-shared', '-I', args.vulkan_include.resolve(), '-I', render,
                     render / 'capture.c', '-luser32', '-lgdi32', '-o', native_dir / 'driveclub_split.dll'], check=True)
-    previous = json.loads(Path(__file__).with_name('upgrade-010.json').read_bytes())
+    previous = {version: json.loads(Path(__file__).with_name(name).read_bytes())
+                for version, name in [('0.1.0', 'upgrade-010.json'), ('0.2.0', 'upgrade-020.json'),
+                                       ('0.2.1-preview', 'upgrade-021.json'), ('0.1.0-dev', 'upgrade-dev.json')]}
     with tempfile.TemporaryDirectory(dir=native_dir) as directory:
         stage = Path(directory)
         prepare_payload(args.assets, stage, native_dir)

@@ -205,8 +205,32 @@ done:
 #endif
 #ifdef DC_NATIVE_MENU
 #include "experiments/native-menu/menu_overdrives.inc"
+/* The launcher can present a loading frame while it is still mapping and
+ * protecting the guest segments. Wait until the game code is executable. */
+static int menu_guest_ready(void) {
+    static ULONGLONG ready_after;
+    static int ready;
+    if(ready) return 1;
+    const uintptr_t sites[]={0x800272440,0x8007a6d30,0x800d7d660,0x801075fd0};
+    for(size_t i=0;i<sizeof(sites)/sizeof(*sites);i++) {
+        MEMORY_BASIC_INFORMATION region;
+        if(!VirtualQuery((void*)sites[i],&region,sizeof(region)) ||
+           region.State!=MEM_COMMIT || (region.Protect&PAGE_GUARD) ||
+           !(region.Protect&(PAGE_EXECUTE_READ|PAGE_EXECUTE_READWRITE|PAGE_EXECUTE_WRITECOPY))) {
+            ready_after=0;
+            return 0;
+        }
+    }
+    const ULONGLONG now=GetTickCount64();
+    if(!ready_after) ready_after=now+500;
+    ready=now>=ready_after;
+    return ready;
+}
 #endif
 static VkResult VKAPI_CALL present(VkQueue q,const VkPresentInfoKHR *p) {
+#ifdef DC_NATIVE_MENU
+    if(!menu_guest_ready()) return D(QueuePresentKHR)(q,p);
+#endif
 #if defined(DC_NATIVE_MENU) || defined(DC_NATIVE_MENU_QA)
     menu_qa_poll();
 #endif

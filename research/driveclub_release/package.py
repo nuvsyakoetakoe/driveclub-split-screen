@@ -5,7 +5,7 @@ import importlib.metadata
 import json
 from pathlib import Path
 import sys
-from zipfile import ZIP_DEFLATED, ZipFile
+from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 from source_archive import create_source
 
 
@@ -13,10 +13,12 @@ here = Path(__file__).resolve().parent
 root = here.parents[1]
 parser = argparse.ArgumentParser()
 parser.add_argument('--stock-launcher', action='store_true')
-stock = parser.parse_args().stock_launcher
-version = '0.1.0' if stock else '0.2.0'
+parser.add_argument('--port-source', type=Path)
+args = parser.parse_args()
+stock = args.stock_launcher
+version = '0.1.0' if stock else '0.2.1'
 output = root / 'publish/driveclub-split-screen' / version
-build = root / ('output/driveclub-release-010' if stock else 'output/driveclub-release-020')
+build = root / ('output/driveclub-release-010' if stock else 'output/driveclub-release-021-offline')
 if stock:
     output = output / 'stock-launcher'
     build = build / 'stock-launcher'
@@ -26,7 +28,12 @@ archive = output / f'DRIVECLUB-Split-Screen-{version}-Windows-x64{suffix}.zip'
 readme = (here / ('README-stock-ru.txt' if stock else 'README-ru.txt')).read_text(encoding='utf-8').replace('\n', '\r\n').encode('utf-8-sig')
 (output / 'README-ru.txt').write_bytes(readme)
 if not stock:
-    source = output / 'Source/DRIVECLUB-Split-Screen-0.2.0-source.zip'
+    if not args.port_source:
+        parser.error('Supply --port-source with the upstream v0.5.1 source ZIP.')
+    with ZipFile(args.port_source) as upstream:
+        if upstream.comment != b'05956cca6ca1df887628b6bec75b942277236f25' or upstream.testzip():
+            parser.error('Expected upstream v0.5.1 source archive.')
+    source = output / 'Source/DRIVECLUB-Split-Screen-0.2.1-source.zip'
     create_source(root, source)
 
 with ZipFile(archive, 'w', ZIP_DEFLATED, compresslevel=9) as z:
@@ -39,9 +46,17 @@ with ZipFile(archive, 'w', ZIP_DEFLATED, compresslevel=9) as z:
         for name, action in [('Install.cmd', 'install'), ('Uninstall.cmd', 'remove')]:
             z.writestr(name, '@echo off\r\nsetlocal\r\n"%~dp0SplitScreen-Setup.exe" ' + action +
                        ' %*\r\nset "result=%errorlevel%"\r\npause\r\nexit /b %result%\r\n')
-    z.write(build / 'dist/SplitScreen-Setup.exe', 'SplitScreen-Setup.exe')
+    z.write(build / 'dist/SplitScreen-Setup.exe', 'SplitScreen-Setup.exe', ZIP_STORED)
     if not stock:
         z.write(source, 'Source/' + source.name)
+        z.write(args.port_source, 'Source/driveclub-recomp-0.5.1-source.zip', ZIP_STORED)
+        z.writestr('Notices/DRIVECLUB-port.txt',
+                   'DRIVECLUB Recomp v0.5.1 (Windows x64) by the upstream authors.\n'
+                   'https://github.com/OverkillLabs3/driveclub-recomp/releases/tag/v0.5.1\n'
+                   'The installer contains the unmodified upstream Windows ZIP.\n'
+                   'Source: Source/driveclub-recomp-0.5.1-source.zip\n'
+                   'See LICENSE, THIRD_PARTY_NOTICES.txt and licenses in the port folder.\n'
+                   'Split Screen replaces the launcher and saves the original for removal.\n')
         z.write(here / 'COPYING.txt', 'COPYING.txt')
         z.write(here / 'Notices/SDL3.txt', 'Notices/SDL3.txt')
     python_license = next(Path(sys.base_prefix) / name for name in ('LICENSE_PYTHON.txt', 'LICENSE.txt')

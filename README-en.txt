@@ -1,4 +1,4 @@
-DRIVECLUB Split Screen 0.2.0
+DRIVECLUB Split Screen 0.2.1
 
 Original mod by nuvsyakoetakoe.
 Copyright © 2026 nuvsyakoetakoe.
@@ -8,20 +8,23 @@ uses the lower screen. Each player chooses a car.
 
 Requirements
 
-Windows x64, DRIVECLUB port 0.4.2, and an installed copy of CUSA00003 with
-game update 1.28. On a fresh installation, complete the initial setup and
-start a normal race once.
+Windows x64, CUSA00003 with game update 1.28 and a configured DRIVECLUB port
+0.4.2, 0.5.0 or 0.5.1. Start a normal race once before installation.
+The game itself is not included.
 
-Installation
+Offline installation
 
-1. Close the game and its launcher.
-2. Extract the ZIP to a separate folder. Keep the installer for removal.
-3. Open SplitScreen-Setup.exe, click Install, and select DriveClub.exe in
-   your port installation. Setup backs up the original launcher.
-4. After setup confirms installation, start the game through DriveClub.exe.
+1. Close the game and launcher. Extract the mod ZIP to a separate folder.
+2. Open SplitScreen-Setup.exe, click Install and select your DriveClub.exe.
+3. On 0.4.2 or 0.5.0, choose Update and install to upgrade the whole port
+   to 0.5.1. Cancel leaves it untouched. On 0.5.1 only the mod is installed.
+   Newer and unknown versions are left alone.
+4. After confirmation, open the same DriveClub.exe. Keep Setup for removal.
 
-To update from the public 0.1.0 release, follow the same installation steps.
-Your Split Screen settings are kept.
+The installer includes the official 0.5.1 Windows ZIP. No download is needed.
+Settings and saves stay in place. Replaced files are backed up under
+data/backups/SplitScreen-*. Removing the mod leaves port 0.5.1 installed.
+VR and frame generation are untested. Source/ includes both source archives.
 
 Language
 

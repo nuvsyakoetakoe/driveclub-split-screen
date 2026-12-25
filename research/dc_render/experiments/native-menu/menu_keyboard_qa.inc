@@ -15,7 +15,9 @@ static __attribute__((sysv_abi)) int menu_status_print(void *lua) {
         return menu_settings_command(lua,message+12,get_string);
     if(message && !strncmp(message,"SplitMenu: ",11)) {
 #ifdef DC_NATIVE_MENU
-        if(!strcmp(message+11,"menu hook ready")) InterlockedExchange(&menu_frontend_ready,1);
+        /* 0.5.1 can load the menu script before the first safe present.
+         * Every subsequent page notification also proves it is running. */
+        InterlockedExchange(&menu_frontend_ready,1);
 #endif
         puts(message);
         fflush(stdout);

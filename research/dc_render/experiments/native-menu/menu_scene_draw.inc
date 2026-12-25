@@ -1,7 +1,7 @@
 /* The retail display pass is a triangle with one vertex stream, push constants
  * and push descriptors. Reissue the upper triangle with the current resolved
  * color immediately before the lower triangle, preserving each view's inputs. */
-enum { MENU_SCENE_BINDINGS=20, MENU_SCENE_CONSTANTS=128 };
+enum { MENU_SCENE_BINDINGS=20, MENU_SCENE_CONSTANTS=144 };
 typedef struct {
     VkCommandBuffer cmd;
     VkPipelineLayout layout;
@@ -22,6 +22,9 @@ typedef struct {
     LONG generation, epoch;
 } MenuSceneDraw;
 static void *volatile menu_reconstructed_view;
+/* The launcher can scale the display buffer again to fill the desktop.
+ * Match the two triangles against DriveAA's output, before that final scale. */
+static volatile LONG64 menu_display_size;
 typedef struct {
     VkCommandBuffer key;
     MenuSceneDraw draw;
@@ -70,6 +73,7 @@ static PFN_vkCmdSetScissorWithCountEXT menu_vk_scissor_count;
 static void menu_scene_init(void) {
     memset(menu_draw_states,0,sizeof(menu_draw_states));
     menu_display_layout=menu_reconstructed_view=NULL;
+    menu_display_size=0;
     menu_vk_draw=D(CmdDraw);
     menu_vk_vertex=D(CmdBindVertexBuffers);
     menu_vk_vertex2=(PFN_vkCmdBindVertexBuffers2EXT)next_d(dev,"vkCmdBindVertexBuffers2");
@@ -230,14 +234,24 @@ static void VKAPI_CALL menu_scene_draw(VkCommandBuffer cmd,uint32_t vertices,uin
         return;
     }
     MenuSceneDraw *d=&menu_scene.draw;
+    uint64_t size=(uint64_t)menu_display_size;
+    const uint32_t width=size?(uint32_t)size:extent.width;
+    const uint32_t height=size?(uint32_t)(size>>32):extent.height;
+    /* The upscaler aligns each half to a tile boundary (e.g. 547/533
+     * for 1080p Balanced). Keep the original viewport and scissor. */
+    const int slack=size?16:0;
+    const int half=(int)(height/2);
     if(menu_scene.armed && menu_race_active && vertices==3 && instances==1 && !first && !base &&
-       d->cmd==cmd && d->vertex && d->viewport.x==0 && d->viewport.width==extent.width &&
-       d->scissor.extent.width==extent.width && d->viewport.height==-(float)d->scissor.extent.height) {
-        if(!d->scissor.offset.y && d->scissor.extent.height==extent.height/2 && d->viewport.y==extent.height/2) {
+       d->cmd==cmd && d->vertex && d->viewport.x==0 && d->viewport.width==width &&
+       d->scissor.extent.width==width && d->viewport.height==-(float)d->scissor.extent.height) {
+        if(!d->scissor.offset.y && abs((int)d->scissor.extent.height-half)<=slack &&
+           d->viewport.y==d->scissor.extent.height) {
             AcquireSRWLockExclusive(&menu_upper_lock);
             menu_upper=*d;
             ReleaseSRWLockExclusive(&menu_upper_lock);
-        } else if(d->scissor.offset.y==(int32_t)(extent.height/2) && d->viewport.y==extent.height &&
+        } else if(abs(d->scissor.offset.y-half)<=slack &&
+                  abs((int)d->scissor.extent.height-half)<=slack &&
+                  d->viewport.y>=height-slack && d->viewport.y<=height+slack &&
                   d->source==(VkImageView)menu_reconstructed_view) {
             MenuSceneDraw upper;
             AcquireSRWLockExclusive(&menu_upper_lock);
@@ -252,7 +266,7 @@ static void VKAPI_CALL menu_scene_draw(VkCommandBuffer cmd,uint32_t vertices,uin
 #ifdef DC_FEEDBACK_QA
             if(menu_pass_counts.active) InterlockedIncrement(&menu_pass_counts.sampled[1]);
 #endif
-            if(upper.cmd && upper.vertex==d->vertex && ((same_target && elapsed<=1) ||
+            if(upper.cmd && upper.viewport.width==d->viewport.width && upper.vertex==d->vertex && ((same_target && elapsed<=1) ||
                (!upper.attachment && !d->attachment && !elapsed && upper.cmd==cmd)) &&
                upper.pipeline==d->pipeline && upper.layout==d->layout &&
                upper.generation==d->generation && upper.source_slot==d->source_slot) {

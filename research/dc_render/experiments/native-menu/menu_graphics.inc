@@ -57,6 +57,9 @@ static void menu_prepare_graphics(void) {
             if(swprintf(source,MAX_PATH,L"%ls\\graphics\\global.rpk",user)>=0) stream=_wfopen(source,L"rb");
         }
     }
+    /* The 0.5.1 launcher can omit BB_GPU_USER_DIR. */
+    if(!stream && swprintf(source,MAX_PATH,L"%ls\\data\\graphics\\global.rpk",root)>=0)
+        stream=_wfopen(source,L"rb");
     const int configured=stream!=NULL;
     if(!stream) {
         if(swprintf(source,MAX_PATH,L"%ls\\mods\\split-screen\\default-mirrors.rpk",root)<0) return;
