@@ -30,7 +30,7 @@ Race with a friend on the same PC.
 
 ## Requirements
 
-Windows x64, **DRIVECLUB port 0.4.2**, and an installed copy of **CUSA00003 with game update 1.28**. On a fresh installation, complete the initial setup and start a normal race once.
+Windows x64, **DRIVECLUB port 0.4.2, 0.5.0 or 0.5.1**, and an installed copy of **CUSA00003 with game update 1.28**. On a fresh installation, complete the initial setup and start a normal race once.
 
 ## Installation
 
@@ -38,7 +38,8 @@ Windows x64, **DRIVECLUB port 0.4.2**, and an installed copy of **CUSA00003 with
 2. Download the **Windows x64 ZIP** from [Releases](https://github.com/nuvsyakoetakoe/driveclub-split-screen/releases/latest).
 3. Extract the ZIP to a separate folder. Keep the installer for removal.
 4. Open **SplitScreen-Setup.exe**, click **Install**, and select **DriveClub.exe** in your port installation. Setup backs up the original launcher.
-5. After setup confirms installation, start the game through the same **DriveClub.exe**.
+5. On port 0.4.2 or 0.5.0, choose **Update and install**. Setup upgrades the entire port to 0.5.1 offline using the bundled update. On 0.5.1, only the mod is installed. Cancelling leaves the installation untouched.
+6. After setup confirms installation, start the game through the same **DriveClub.exe**.
 
 ## Start a race
 
@@ -55,7 +56,7 @@ The mod uses Russian when the launcher's game language is Russian and English fo
 
 ## Uninstall
 
-Close the game and launcher. Open **SplitScreen-Setup.exe**, click **Uninstall**, and select the same **DriveClub.exe**. Setup restores the original launcher. Your saves and Split Screen player settings are kept.
+Close the game and launcher. Open **SplitScreen-Setup.exe**, click **Uninstall**, and select the same **DriveClub.exe**. Setup restores the original launcher. Your saves and Split Screen player settings are kept. Uninstalling the mod does not roll back the port version; 0.5.1 remains installed.
 
 ## Report a bug
 
