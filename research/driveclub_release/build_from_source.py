@@ -18,7 +18,7 @@ def main():
     p.add_argument('--stock-launcher', type=Path, required=True, help='Original DriveClub.exe, port 0.5.1')
     p.add_argument('--vulkan-include', type=Path, required=True)
     p.add_argument('--zig', default='zig')
-    p.add_argument('--output', type=Path, default=ROOT / 'output/driveclub-release-021-offline')
+    p.add_argument('--output', type=Path, default=ROOT / 'output/driveclub-release-022-rc1')
     args = p.parse_args()
     if hashlib.sha256(args.stock_launcher.read_bytes()).hexdigest() != PORTS['0.5.1']['DriveClub.exe']:
         p.error('The original 0.5.1 launcher is required.')
@@ -37,7 +37,13 @@ def main():
                     render / 'capture.c', '-luser32', '-lgdi32', '-o', native_dir / 'driveclub_split.dll'], check=True)
     previous = {version: json.loads(Path(__file__).with_name(name).read_bytes())
                 for version, name in [('0.1.0', 'upgrade-010.json'), ('0.2.0', 'upgrade-020.json'),
-                                       ('0.2.1-preview', 'upgrade-021.json'), ('0.1.0-dev', 'upgrade-dev.json')]}
+                                       ('0.2.1-preview', 'upgrade-021.json'), ('0.2.1-rc.1', 'upgrade-021-rc1.json'), ('0.1.0-dev', 'upgrade-dev.json')]}
+    # The published 0.2.1 installer differed from its preview in these two binaries.
+    previous['0.2.1'] = {
+        **previous['0.2.1-preview'],
+        'DriveClub.exe': '88173c05cb9f3f7ade79161263b1f4968a6116ce143651c6ff0640c50812eef4',
+        'mods/split-screen/driveclub_split.dll': 'f20ff520b95d41f49cf0e27d55e7d79716f94dd8a77f79e6e61426855347136f',
+    }
     with tempfile.TemporaryDirectory(dir=native_dir) as directory:
         stage = Path(directory)
         prepare_payload(args.assets, stage, native_dir)

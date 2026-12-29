@@ -30,6 +30,7 @@ static struct {
     {"binding12",0xceb8cf0a,0x3f0706d9,""},
     {"gear1",0x9ab12a7d,0x556aae46,""},
     {"gear2",0x03b87bc7,0xcc63fffc,""},
+    {"gearboxes",0xf75d550a,0xa80898b3,""},
     {"binding13",0xb9bfff9c,0x4800364f,""},
     {"binding14",0x27db6a3f,0xd664a3ec,""},
     {"pad1",0x59969803,0x03e91afd,""},
@@ -55,7 +56,9 @@ static _Thread_local int menu_header_depth;
 static int menu_wizard_page;
 static int menu_language_ru(void) {
     char id[8];
-    return GetEnvironmentVariableA("BB_LANGUAGE",id,sizeof(id))==1 && id[0]=='8';
+    DWORD length=GetEnvironmentVariableA("DC_LANGUAGE",id,sizeof(id));
+    if(!length) length=GetEnvironmentVariableA("BB_LANGUAGE",id,sizeof(id));
+    return length==1 && id[0]=='8';
 }
 
 static __attribute__((sysv_abi)) void menu_panel_draw(unsigned char *panel,void *a,void *b,void *c) {
@@ -91,7 +94,7 @@ static int menu_adjust_viewports(int split) {
     static const struct {
         uintptr_t address;
         size_t length;
-        unsigned char original[4], local[4];
+        unsigned char original[6], local[6];
     } patches[]={
         /* Use the compositor's no-heat-distortion path for split races.
          * Its full-frame distortion texture otherwise warps the lower view. */
@@ -100,6 +103,9 @@ static int menu_adjust_viewports(int split) {
         {0x800df55b8,4,{0x50,0x13,0x57,0},{0x4c,0x13,0x57,0}},
         {0x800df5659,4,{0xaf,0x12,0x57,0},{0xab,0x12,0x57,0}},
         {0x800476b50,3,{0x48,0x8d,0x05},{0x31,0xc0,0xc3}}, // HUD shake
+        /* PercentageIconPanel caches the last percentage across all panels.
+         * Equal values must still update each player's own text widget. */
+        {0x800485dac,6,{0x0f,0x84,0xdf,0x00,0x00,0x00},{0x66,0x0f,0x1f,0x44,0x00,0x00}},
         /* This widget animates Collision Penalty and Corner Penalty independently
          * of OSDPage.Hide. Its update only changes presentation. */
         {0x8004a43b0,1,{0x55},{0xc3}},
@@ -282,7 +288,7 @@ static int menu_settings_command(void *lua,const char *command,MenuLuaStringFn g
     }
     if(!strcmp(command,"freeplay")) {
         unsigned char *flow=menu_freeplay();
-        menu_flow_active=flow && menu_flow_install();
+        menu_flow_active=flow && menu_original_stack_push && menu_cars_product() && menu_flow_install();
         menu_garage_seat=menu_grid_armed=menu_return_to_split=0;
 
         if(menu_flow_active) {
@@ -328,14 +334,14 @@ static int menu_settings_command(void *lua,const char *command,MenuLuaStringFn g
     if(!strcmp(command,"poll")) return menu_ime_poll(lua);
     if(!strcmp(command,"drop_actors")) {
 #ifdef DC_NATIVE_MENU
-        if(menu_race_active && visibility_active()) env_stop_race();
+        if(menu_race_active) env_stop_race();
 #endif
         menu_clear_scene(0);
         return 0;
     }
     if(!strcmp(command,"clear_scene")) {
 #ifdef DC_NATIVE_MENU
-        if(menu_race_active && visibility_active()) env_stop_race();
+        if(menu_race_active) env_stop_race();
         menu_grid_armed=0;
         if(InterlockedExchange(&menu_race_active,0) && !menu_adjust_viewports(0))
             fputs("Split menu: could not restore the single-player viewports\n",stderr);
@@ -346,7 +352,7 @@ static int menu_settings_command(void *lua,const char *command,MenuLuaStringFn g
     if(!strcmp(command,"start_mode")) {
         int ready=1;
 #ifdef DC_NATIVE_MENU
-        ready=camera_installed==1 && menu_gear_install() &&
+        ready=menu_flow_active && menu_cars_product() && camera_installed==1 && menu_gear_install() &&
             (InterlockedCompareExchange(&menu_race_active,0,0) || menu_adjust_viewports(1));
         if(ready) {
             InterlockedExchange(&env_stopped,0);
@@ -487,6 +493,7 @@ static void menu_settings_install(void) {
     menu_original_text_draw=(MenuTextDrawFn)camera_detour(address,(void *)menu_text_draw,sizeof(head),0);
 #ifdef DC_NATIVE_MENU
     const uintptr_t panel_draw=0x80026ef60;
+    menu_drive_install();
     if(!memcmp((const void *)panel_draw,head,sizeof(head)))
         menu_original_panel_draw=(MenuTextDrawFn)camera_detour(panel_draw,(void *)menu_panel_draw,sizeof(head),0);
 #endif

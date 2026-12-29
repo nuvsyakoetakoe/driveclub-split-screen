@@ -9,6 +9,35 @@ static MenuGarageAccept menu_garage_accept;
 static MenuAddDriver menu_add_driver;
 static int menu_flow_active,menu_garage_seat,menu_grid_armed;
 static int menu_return_to_split;
+/* The same product flags select ALT_TEXTURE_CARS / ALT_TEXTURE_BIKES in
+ * the native Drive page. Keep the retail page on unknown products. */
+static int menu_cars_product(void) {
+    unsigned char *game=*(unsigned char **)0x801911100;
+    unsigned char *mode=game?*(unsigned char **)(game+0x970):NULL;
+    void *product=mode?*(void **)(mode+0x8e0):NULL;
+    typedef __attribute__((sysv_abi)) unsigned (*ProductFlags)(void *);
+    return product && (((ProductFlags)0x80002ab90)(product)&6)==2;
+}
+
+typedef __attribute__((sysv_abi)) int (*MenuPushOnStack)(void *,int,const char *,void *,int,int);
+static MenuPushOnStack menu_original_stack_push;
+static __attribute__((sysv_abi)) int menu_drive_push(void *selector,int stack,const char *key,
+                                                    void *args,int animate,int flags) {
+    if(key && !strcmp(key,"x_drive.main")) {
+        int cars=menu_cars_product();
+        if(cars) key="x_drive.cars";
+        else menu_return_to_split=0;
+        puts(cars?"Split menu: Cars drive page":"Split menu: stock drive page");
+    }
+    return menu_original_stack_push(selector,stack,key,args,animate,flags);
+}
+static void menu_drive_install(void) {
+    const unsigned char head[]={0x55,0x48,0x89,0xe5,0x41,0x57,0x41,0x56,0x41,0x55,0x41,0x54,0x53};
+    const unsigned char product[]={0x55,0x48,0x89,0xe5,0x53,0x50,0x48,0x89,0xfb,0x8b,0x43,0x0c};
+    if(memcmp((void *)0x8002851d0,head,sizeof(head)) ||
+       memcmp((void *)0x80002ab90,product,sizeof(product))) return;
+    menu_original_stack_push=(MenuPushOnStack)camera_detour(0x8002851d0,menu_drive_push,sizeof(head),0);
+}
 static struct {
     char name[64];
     int model;
@@ -41,6 +70,17 @@ static __attribute__((sysv_abi)) uintptr_t menu_flow_push(void *selector,const c
     return menu_push_page(selector,key,args,animate);
 }
 
+/* The two vehicle pages share one showroom. A second request for the
+ * displayed car may never get another native model-ready notification.
+ * Carry the confirmed model only until P2's first action in that garage. */
+static int menu_keep_showroom;
+static int menu_garage_matches(const unsigned char *str,const char *name) {
+    if(!str || !name[0]) return 0;
+    size_t n=*(const size_t *)(str+0x18),cap=*(const size_t *)(str+0x20);
+    const char *data=cap<16?(const char *)str+8:*(const char *const *)(str+8);
+    return n<=cap && n==strlen(name) && data && !memcmp(data,name,n);
+}
+
 static __attribute__((sysv_abi)) int menu_choose_car(unsigned char *page) {
     if(!menu_flow_active || (menu_garage_seat!=1 && menu_garage_seat!=2)) return menu_garage_accept(page);
     unsigned char *record=*(unsigned char **)(page+0x330);
@@ -55,6 +95,7 @@ static __attribute__((sysv_abi)) int menu_choose_car(unsigned char *page) {
     if(bmw_test) { name=seat==0?"ren_dez":"bm_m2"; if(seat==1) model=16; }
 #endif
     if(strlen(name)>=sizeof menu_cars[seat].name) return 0;
+    menu_keep_showroom=seat==0 && !page[0x4ab] && menu_garage_matches(page+0x480,name);
     strcpy(menu_cars[seat].name,name);
     menu_cars[seat].model=model;
     printf("Split menu: P%d selected %s\n",seat+1,name);
@@ -66,12 +107,28 @@ static MenuGarageInput menu_original_garage_input;
 static __attribute__((sysv_abi)) int menu_garage_input(void *page,const unsigned char *event) {
     // The showroom's Cancel action normally tears down the single-player session.
     // Reopen the first garage through our own page stack for a second-seat cancel.
-    if(menu_flow_active && menu_garage_seat==2 && event && (*(const uint32_t *)(event+12)&0x2000)) {
+    unsigned keys=event?*(const uint32_t *)(event+12):0;
+    if(menu_flow_active && menu_garage_seat==2 && (keys&0x2000)) {
+        menu_keep_showroom=0;
         void *selector=*(void **)0x80189f8c8;
         if(!selector) return 0;
         menu_garage_seat=0;
         menu_push_page(selector,"x_split_screen.reselect",NULL,1);
         return 1;
+    }
+    if(menu_flow_active && menu_garage_seat==2 && menu_keep_showroom && keys) {
+        menu_keep_showroom=0;
+        unsigned char *garage=page;
+        const char *car=menu_cars[0].name;
+        /* No navigation, no pending accept, no other loaded model. Both
+         * the selection and the outstanding request must match P1. Only
+         * clear the wait flag. Retail still validates and accepts the car. */
+        if(keys==0x1000 && garage[0x4a9] && !garage[0x4aa] && garage[0x4ab] &&
+           !*(size_t *)(garage+0x498) && menu_garage_matches(*(unsigned char **)(garage+0x330),car) &&
+           menu_garage_matches(garage+0x4b0,car)) {
+            garage[0x4ab]=0;
+            printf("Split menu: P2 reused P1 showroom for %s\n",car);
+        }
     }
     return menu_original_garage_input(page,event);
 }

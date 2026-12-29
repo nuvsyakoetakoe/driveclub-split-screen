@@ -90,7 +90,7 @@ def prepare_setup(game, write):
         ("DCSPLIT_NAME1", "edit_name1", "name1", "patch-laura:dc_single_wide"),
         ("DCSPLIT_NAME2", "edit_name2", "name2", "patch-laura:dc_split_wide"),
         ("DCSPLIT_DEVICES", "devices", "devices", "shared_assets:eventsettings_bg"),
-        ("DCSPLIT_GEARBOXES", "gearboxes", None, "shared_assets:eventsettings_bg"),
+        ("DCSPLIT_GEARBOXES", "gearboxes", "gearboxes", "shared_assets:eventsettings_bg"),
         ("DCSPLIT_KEYBOARD", "keyboard", "keyboard", "shared_assets:eventsettings_bg"),
     ]
     cards("x_split_screen.settings", "DCSPLIT_SETTINGS", [

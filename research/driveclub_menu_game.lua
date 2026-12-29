@@ -34,7 +34,7 @@ local function tick()
       leavePage(page)
       if page == "x_split_screen.garage1" or page == "x_split_screen.paint1" then print("DCSplitMenu.garage","1")
       elseif page == "x_split_screen.garage2" or page == "x_split_screen.paint2" then print("DCSplitMenu.garage","2")
-      elseif page == "x_drive.main" or page == "x_main.frontend" or page == "x_freeplay.main" then
+      elseif page == "x_drive.cars" or page == "x_drive.main" or page == "x_main.frontend" or page == "x_freeplay.main" then
         print("DCSplitMenu.exit_setup")
       end
     end)
@@ -51,7 +51,7 @@ local function tick()
       if type(page) == "string" and string.match(page, "^x_split_") then pending = page end
       if page == "x_freeplay.main" and print("DCSplitMenu.return_route") then pending="return_to_split" end
       waiting = page == "x_prerace.waiting"
-      if page == "x_main.frontend" or page == "x_drive.main" then
+      if page == "x_main.frontend" or page == "x_drive.main" or page == "x_drive.cars" then
         clearRace()
       elseif page == "restarting" then
         local race = rawget(_G, "DCSplitScreenRace")
@@ -72,7 +72,7 @@ local function tick()
   local page = pending
   pending = nil
   if page=="return_to_split" then
-    Selector.PopToPage("x_drive.main")
+    Selector.PopToPage("x_drive.cars")
     Selector.PushPage("x_split_screen.setup")
     return
   end

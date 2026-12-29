@@ -68,6 +68,8 @@ def stock(name, assets=game):
 
 
 def source_for(path):
+    if path == 'mods/newui/panels/x_drive_cars.txt':
+        return 'newui/panels/x_drive.txt'
     if path.startswith('mods/gui/lams/'):
         return path[5:]
     if path == 'mods/split-screen/default-mirrors.rpk':
@@ -105,7 +107,7 @@ def main():
                   expected, game, game / 'mods/split-screen/DriveClub.stock.exe', version='0.1.0')
 
 
-def write_payload(output, paths, read, previous, assets, original_launcher, version='0.2.1'):
+def write_payload(output, paths, read, previous, assets, original_launcher, version='0.2.2-rc.1'):
     manifest = dict(version=version, files={}, assets={}, upgrade_from=previous)
     with ZipFile(output, 'w', ZIP_DEFLATED, compresslevel=9) as z:
         for path in sorted(paths):

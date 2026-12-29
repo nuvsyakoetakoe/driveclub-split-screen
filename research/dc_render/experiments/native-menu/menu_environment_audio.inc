@@ -5,6 +5,9 @@ typedef __attribute__((sysv_abi)) void (*EnvJob)(void);
 typedef __attribute__((sysv_abi)) void (*EnvParameter)(void *,float,float);
 static EnvUpdate env_original_update;
 static SRWLOCK env_job_lock=SRWLOCK_INIT;
+/* Only a completed update may authorize one native query submission. The
+ * guest stores the probes globally, across transitions between races. */
+static void *env_prepared_probes[2];
 static LONG env_stopped,env_amount[2];
 static unsigned env_frame;
 static float env_sides[2][2];
@@ -150,7 +153,10 @@ static void env_stop_race(void) {
     if(!env_original_update) return;
     AcquireSRWLockExclusive(&env_job_lock);
     if(!InterlockedExchange(&env_stopped,1)) {
-        env_finish_queries();
+        memset(env_prepared_probes,0,sizeof(env_prepared_probes));
+        /* A pause can outlast the camera freshness window. Always retire
+         * local state, but never expand the lifetime of the physics call. */
+        if(visibility_active()) env_finish_queries();
         AcquireSRWLockExclusive(&env_voice_lock);
         for(unsigned i=0;i<16;i++) env_release_bus(&env_buses[i]);
         memset(env_owners,0,sizeof(env_owners));
@@ -163,9 +169,14 @@ static void env_stop_race(void) {
 }
 
 static __attribute__((sysv_abi)) void env_submit(void) {
-    AcquireSRWLockShared(&env_job_lock);
-    if(!env_stopped || !menu_race_active) ((EnvJob)0x800cb5170)();
-    ReleaseSRWLockShared(&env_job_lock);
+    AcquireSRWLockExclusive(&env_job_lock);
+    int submit=!menu_race_active;
+    if(!submit && !env_stopped && env_prepared_probes[0] && env_prepared_probes[1] &&
+       visibility_active() && !memcmp(env_prepared_probes,(const void *)0x8027e12a0,sizeof(env_prepared_probes)))
+        submit=1;
+    memset(env_prepared_probes,0,sizeof(env_prepared_probes));
+    if(submit) ((EnvJob)0x800cb5170)();
+    ReleaseSRWLockExclusive(&env_job_lock);
 }
 
 static __attribute__((sysv_abi)) void env_update(unsigned char *probe,const float *view,const float *listener,float speed) {
@@ -173,9 +184,12 @@ static __attribute__((sysv_abi)) void env_update(unsigned char *probe,const floa
         env_original_update(probe,view,listener,speed);
         return;
     }
-    if(env_stopped || !visibility_active()) return;
     AcquireSRWLockExclusive(&env_job_lock);
-    if(env_stopped) { ReleaseSRWLockExclusive(&env_job_lock); return; }
+    memset(env_prepared_probes,0,sizeof(env_prepared_probes));
+    if(env_stopped || !menu_race_active || !visibility_active()) {
+        ReleaseSRWLockExclusive(&env_job_lock);
+        return;
+    }
     SplitAudioPose pose[2];
     AcquireSRWLockShared(&split_audio_lock);
     int ready=split_audio_engine_mix.fresh && GetTickCount64()-split_audio_engine_mix.fresh<250;
@@ -205,6 +219,7 @@ static __attribute__((sysv_abi)) void env_update(unsigned char *probe,const floa
     memcpy(matrix+12,pose[seat].position,3*sizeof(float));
     const float *vel=pose[seat].velocity;
     env_original_update(local,matrix,matrix,sqrtf(vel[0]*vel[0]+vel[1]*vel[1]+vel[2]*vel[2]));
+    memcpy(env_prepared_probes,(const void *)0x8027e12a0,sizeof(env_prepared_probes));
     /* The first result in each block still belongs to the previous position. */
     if(env_frame%8>=2) {
         memcpy(env_sides[seat],local+8,sizeof(env_sides[seat]));

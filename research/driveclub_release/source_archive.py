@@ -37,7 +37,7 @@ def create_source(root, destination):
         files.add(root / 'research' / ('driveclub_' + name + '.lua'))
     for name in ('build_from_source.py', 'build_payload.py', 'package.py', 'source_archive.py',
                  'setup.py', 'setup-dialog.ps1', 'setup_text.py', 'upgrade-010.json', 'upgrade-020.json', 'ports.py',
-                 'upgrade-021.json', 'upgrade-dev.json', 'port-files.json', 'port_update.py',
+                 'upgrade-021.json', 'upgrade-021-rc1.json', 'upgrade-dev.json', 'port-files.json', 'port_update.py',
                  'freeze.py', 'check_upgrade.py',
                  'README-en.txt', 'README-ru.txt', 'COPYING.txt', 'BUILD.txt'):
         files.add(release / name)

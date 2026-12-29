@@ -6,6 +6,7 @@
 typedef __attribute__((sysv_abi)) void (*ExposurePassFn)(unsigned char *,void *);
 typedef __attribute__((sysv_abi)) void (*ExposureUploadFn)(void *,unsigned,unsigned,unsigned,void *,const void *);
 typedef __attribute__((sysv_abi)) void (*ExposureTextureFn)(void *,unsigned,unsigned,unsigned,void *);
+typedef __attribute__((sysv_abi)) void (*ExposureConstantsFn)(void *,unsigned,void *,const void *);
 
 static ExposurePassFn exposure_original_pass;
 static ExposureUploadFn exposure_original_upload;
@@ -15,6 +16,7 @@ typedef struct {
     void *context;
     void *scene_color;
     void *meter_mips;
+    unsigned char *state;
     unsigned seat;
     int rebound;
 } ExposureScope;
@@ -23,6 +25,23 @@ static _Thread_local ExposureScope *exposure_scope;
 static void exposure_bind_meter(void *context,void *texture) {
     const ExposureTextureFn bind=(ExposureTextureFn)0x800751450;
     bind(context,0x60,1,0,texture);
+}
+
+/* The native UV rectangle at 0x570 includes the mip atlas padding. Once
+ * the meter reads scene color, its UVs must refer to the unpadded frame.
+ * Keep the two halves symmetric even if the native viewport rounds to tiles. */
+static void exposure_meter_rect(ExposureScope *scope,int restore) {
+    const ExposureConstantsFn bind=(ExposureConstantsFn)0x800750920;
+    unsigned char *state=scope->state;
+    if(restore) {
+        bind(scope->context,12,state+0x4a0,state+0x1e0);
+        return;
+    }
+    _Alignas(16) unsigned char data[0x2c0];
+    memcpy(data,state+0x1e0,sizeof(data));
+    const float rect[4]={0.0f,scope->seat?0.5f:0.0f,1.0f,0.5f};
+    memcpy(data+0xa0,rect,sizeof(rect));
+    bind(scope->context,12,state+0x4a0,data);
 }
 
 static __attribute__((sysv_abi)) void exposure_upload(void *context,unsigned slot,unsigned stage,unsigned bank,
@@ -34,11 +53,12 @@ static __attribute__((sysv_abi)) void exposure_upload(void *context,unsigned slo
         memcpy(constants,data,sizeof(constants));
         constants[4]=0.0f; /* Full-resolution mip of the same scene used by the native copy. */
         exposure_bind_meter(context,scope->scene_color);
+        exposure_meter_rect(scope,0);
         scope->rebound=1;
         static LONG bound_seats;
         LONG bit=1L<<scope->seat;
         if(!(InterlockedOr(&bound_seats,bit)&bit))
-            printf("Split exposure: P%u meter reads scene color\n",scope->seat+1);
+            printf("Split exposure: P%u meter reads scene color (half frame)\n",scope->seat+1);
         exposure_original_upload(context,slot,stage,bank,layout,constants);
         return;
     }
@@ -53,7 +73,8 @@ static __attribute__((sysv_abi)) void exposure_pass(unsigned char *state,void *c
     if(exposure_installed==1 && visibility_active() && viewport[0]==0.0f && viewport[2]>0.99f
        && viewport[3]>0.49f && viewport[3]<0.51f && (viewport[1]==0.0f || viewport[1]==0.5f)) {
         const unsigned char *scene=*(void **)state;
-        if(scene) {
+        if(scene && *(unsigned *)(state+0x4a4)==0x2c0) {
+            scope.state=state;
             scope.context=context;
             scope.seat=viewport[1]>0.0f;
             scope.scene_color=*(void **)(scene+0x2d0);
@@ -62,7 +83,10 @@ static __attribute__((sysv_abi)) void exposure_pass(unsigned char *state,void *c
         }
     }
     exposure_original_pass(state,context);
-    if(scope.rebound) exposure_bind_meter(context,scope.meter_mips);
+    if(scope.rebound) {
+        exposure_meter_rect(&scope,1);
+        exposure_bind_meter(context,scope.meter_mips);
+    }
     exposure_scope=previous;
 }
 

@@ -269,8 +269,10 @@ static void split_engine_install(void) {
     if(split_engine_original_update) split_fx_install();
     if(split_engine_original_update && camera_code_used+64<=CAMERA_CODE_CAPACITY && !memcmp((void *)0x800559280,head,sizeof(head)))
         split_bank_original_pump=(SplitBankPump)camera_detour(0x800559280,(void *)split_bank_pump,sizeof(head),0);
-#ifdef DC_NATIVE_MENU
+#if defined(DC_NATIVE_MENU) && !defined(DC_QA_NATIVE_ROOM)
     if(split_engine_original_update && cabin_original_cue && !env_install())
         fputs("Split room: unsupported native sampler or mixer layout\n",stderr);
+#elif defined(DC_NATIVE_MENU)
+    fputs("Split room: QA using native environment audio\n",stderr);
 #endif
 }

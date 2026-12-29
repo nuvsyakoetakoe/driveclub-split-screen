@@ -5,7 +5,7 @@ Add-Type -AssemblyName System.Drawing
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 
 $window = New-Object Windows.Forms.Form
-$window.Text = 'DRIVECLUB Split Screen 0.2.1'
+$window.Text = 'DRIVECLUB Split Screen 0.2.2-rc.1'
 $window.StartPosition = 'CenterScreen'
 $window.AutoScaleMode = 'Font'
 $window.Font = New-Object Drawing.Font('Segoe UI', 10)

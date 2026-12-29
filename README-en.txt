@@ -1,4 +1,4 @@
-DRIVECLUB Split Screen 0.2.1
+DRIVECLUB Split Screen 0.2.2-rc.1
 
 Original mod by nuvsyakoetakoe.
 Copyright © 2026 nuvsyakoetakoe.
@@ -19,7 +19,15 @@ Offline installation
 3. On 0.4.2 or 0.5.0, choose Update and install to upgrade the whole port
    to 0.5.1. Cancel leaves it untouched. On 0.5.1 only the mod is installed.
    Newer and unknown versions are left alone.
-4. After confirmation, open the same DriveClub.exe. Keep Setup for removal.
+4. Open the same DriveClub.exe without administrator privileges.
+   Keep Setup for removal.
+
+If Split Screen is missing or the player and device fields are blank, check
+that "Run as administrator" is off for both the shortcut and DriveClub.exe.
+An elevated launch can prevent Vulkan from finding the local mod layer.
+No system-wide registry changes are required. If the problem
+persists, attach logs/launcher.log and the latest logs/driveclub_*.log to
+your bug report.
 
 The installer includes the official 0.5.1 Windows ZIP. No download is needed.
 Settings and saves stay in place. Replaced files are backed up under
@@ -36,7 +44,8 @@ continue to use the selected game language.
 
 First race
 
-Open Drive → Split Screen. In Split Screen settings, choose the player
+Select DRIVECLUB (cars) and open Drive → Split Screen. Split Screen is
+unavailable in DRIVECLUB Bikes. In Split Screen settings, choose the player
 names and keyboard bindings. Assign each player a connected device by name.
 Use a keyboard and a gamepad, or two gamepads (including Xbox and DualSense). Select Race, choose the country, track, weather and event
 settings, then select Play. Player 1 chooses a car and its paint or livery, then player 2 does the same.

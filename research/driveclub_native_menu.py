@@ -51,12 +51,20 @@ def prepare_menu(game, mods):
     split = split.replace(b'"RANDOMEVENT_UPPERCASE"', b'"NOLAMS#SPLIT SCREEN"')
     split = split.replace(b'"Accept=Select$ Tip=RandomEventDescription$"', b'"Accept=Select$"')
     split = split.replace(b" 214.000 ", b" 209.000 ", 1)
-    split = re.sub(rb'"patch-(?:laura:random_event|dcbikes:random_bikes_event)"', b'"patch-laura:dc_split_wide"', split)
+    split = split.replace(b'"patch-laura:random_event"', b'"patch-laura:dc_split_wide"')
+    split = re.sub(rb'\t+ATTRIBUTE\("ALT_TEXTURE_BIKES".*?\r\n', b'', split)
     menu_art(game, lambda path, data: write_asset(mods, path, data))
-    write_asset(mods, path, panel.replace(single, shorter, 1).replace(random, middle + split, 1))
+    # Keep the original Drive page intact for Bikes and for launches without the layer.
+    # Also replace the shared override installed by earlier versions on upgrade.
+    write_asset(mods, path, panel)
+    write_asset(mods, "newui/panels/x_drive_cars.txt",
+                panel.replace(single, shorter, 1).replace(random, middle + split, 1))
 
     path = "newui/pages/new_front.ctl"
     pages = read_asset(game, path, "778e38dc46aa738b93fa477fe525dbc8c10543c1ef5ff558406f6bf62ca8cc5c")
+    drive = re.search(rb'^Page\("x_drive\.main",.*$', pages, re.M)[0]
+    pages += b"\r\n" + drive.replace(b'"x_drive.main"', b'"x_drive.cars"').replace(
+        b'"x_drive.txt"', b'"x_drive_cars.txt"') + b"\n"
     pages += prepare_setup(game, lambda path, data: write_asset(mods, path, data))
     prepare_languages(game, lambda path, data: write_asset(mods, path, data))
     write_asset(mods, path, pages)

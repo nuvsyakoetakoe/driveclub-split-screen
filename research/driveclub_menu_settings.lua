@@ -84,10 +84,13 @@ local function refresh()
       if key~=0 then keyboard=text("Custom layout","Своя раскладка"); break end
     end
   end
+  local gears={}
   for seat=1,2 do
     local field="gear"..seat
-    native("label",field,settings[field]==1 and text("Manual","Механика") or text("Automatic","Автомат"))
+    gears[seat]=settings[field]==1 and text("Manual","Механика") or text("Automatic","Автомат")
+    native("label",field,gears[seat])
   end
+  native("label","gearboxes",table.concat(gears," / "))
   native("label","keyboard",keyboard)
   native("label","keyswho1",settings.name1)
   native("label","keyswho2",settings.name2)

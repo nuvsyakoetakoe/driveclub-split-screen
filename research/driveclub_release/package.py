@@ -16,9 +16,9 @@ parser.add_argument('--stock-launcher', action='store_true')
 parser.add_argument('--port-source', type=Path)
 args = parser.parse_args()
 stock = args.stock_launcher
-version = '0.1.0' if stock else '0.2.1'
+version = '0.1.0' if stock else '0.2.2-rc.1'
 output = root / 'publish/driveclub-split-screen' / version
-build = root / ('output/driveclub-release-010' if stock else 'output/driveclub-release-021-offline')
+build = root / ('output/driveclub-release-010' if stock else 'output/driveclub-release-022-rc1')
 if stock:
     output = output / 'stock-launcher'
     build = build / 'stock-launcher'
@@ -33,7 +33,7 @@ if not stock:
     with ZipFile(args.port_source) as upstream:
         if upstream.comment != b'05956cca6ca1df887628b6bec75b942277236f25' or upstream.testzip():
             parser.error('Expected upstream v0.5.1 source archive.')
-    source = output / 'Source/DRIVECLUB-Split-Screen-0.2.1-source.zip'
+    source = output / f'Source/DRIVECLUB-Split-Screen-{version}-source.zip'
     create_source(root, source)
 
 with ZipFile(archive, 'w', ZIP_DEFLATED, compresslevel=9) as z:

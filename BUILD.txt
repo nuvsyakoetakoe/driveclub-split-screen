@@ -1,4 +1,4 @@
-DRIVECLUB Split Screen 0.2.1
+DRIVECLUB Split Screen 0.2.2-rc.1
 Copyright (C) 2026 nuvsyakoetakoe
 
 Building on Windows x64
@@ -35,7 +35,7 @@ CUSA00003 installation with update 1.28. It also needs the original port
    python research/driveclub_release/freeze.py driveclub-recomp-0.5.1-win64.zip
    python research/driveclub_release/package.py --port-source driveclub-recomp-0.5.1-source.zip
 
-The ZIP is written to publish/driveclub-split-screen/0.2.1/. The original
+The ZIP is written to publish/driveclub-split-screen/0.2.2-rc.1/. The original
 port launcher source and its license are under research/upstream/.
 COPYING.txt contains the terms for the original mod code. The PNG menu
 artwork and corresponding BC7 texture inputs are in
