@@ -68,6 +68,8 @@ Original mod by **[nuvsyakoetakoe](https://github.com/nuvsyakoetakoe)**. Copyrig
 
 The original Split Screen code is licensed under **[GNU GPL version 2 only](LICENSE)**. The launcher incorporates code from [DRIVECLUB Recomp](https://github.com/OverkillLabs3/driveclub-recomp), whose [license](research/upstream/driveclub-042/LICENSE) is preserved. Third-party components retain their own copyright notices and licenses. DRIVECLUB and its game assets belong to their respective rights holders.
 
+SDL3 is used for controller input under the [zlib license](Notices/SDL3.txt).
+
 [Build from source](BUILD.txt) · [English installation instructions](README-en.txt) · [Русская инструкция](README-ru.txt)
 
 This mod is provided “as is”, without any warranty that it will work on your system.

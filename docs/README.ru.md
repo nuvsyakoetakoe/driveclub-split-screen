@@ -69,6 +69,8 @@ Windows x64, **порт DRIVECLUB 0.4.2, 0.5.0 или 0.5.1**, установл�
 
 Оригинальный код Split Screen распространяется под **[GNU GPL версии 2](../LICENSE)**. Лаунчер включает код [DRIVECLUB Recomp](https://github.com/OverkillLabs3/driveclub-recomp), его [лицензия](../research/upstream/driveclub-042/LICENSE) сохранена. Для сторонних компонентов сохраняются указанные в них авторство и лицензии. Права на DRIVECLUB и материалы игры принадлежат их правообладателям.
 
+Для работы с геймпадами используется SDL3 под [лицензией zlib](../Notices/SDL3.txt).
+
 [Сборка из исходников](../BUILD.txt) · [Русская инструкция](../README-ru.txt) · [English installation instructions](../README-en.txt)
 
 Мод предоставляется «как есть». Его работоспособность на вашей системе не гарантируется.
