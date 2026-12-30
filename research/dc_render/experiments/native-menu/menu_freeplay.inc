@@ -153,6 +153,13 @@ static __attribute__((sysv_abi)) int menu_confirm_paint(unsigned char *page) {
     printf("Split menu: P%d confirmed paint %s for %s\n",seat+1,paint?paint:"(default)",menu_cars[seat].name);
     if(seat==0) menu_push_page(selector,"x_split_screen.garage2",NULL,1);
     else {
+#ifdef DC_FEEDBACK_QA
+        if(getenv("DC_QA_PAUSE_PAIR") || getenv("DC_QA_SSR_PAIR")) {
+            strcpy(menu_cars[0].name,getenv("DC_QA_SSR_PAIR")?"bm_m3_gt":"cla_45");
+            strcpy(menu_cars[1].name,"ren_dez");
+            menu_cars[1].model=151;
+        }
+#endif
         ((MenuSetVehicle)0x80004e3e0)(flow,menu_cars[0].name);
         menu_push_page(selector,"x_split_screen.start",NULL,1);
     }

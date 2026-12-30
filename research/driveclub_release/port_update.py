@@ -33,7 +33,7 @@ def read_port(root):
 def check_running(root):
     command = r"""
     $r=$env:DC_SETUP_FOLDER+'\'
-    foreach($p in Get-Process -Name DriveClub,DriveClubGame,DriveClub.Launcher,DriveClub.Backend,DriveClub.Native -ErrorAction SilentlyContinue) {
+    foreach($p in Get-Process -Name DriveClub,DriveClubGame,DriveClub.Launcher,DriveClub.SplitLauncher,DriveClub.Backend,DriveClub.Native -ErrorAction SilentlyContinue) {
         if($p.Path -and $p.Path.StartsWith($r,[StringComparison]::OrdinalIgnoreCase)){exit 1}
     }
     exit 0

@@ -54,14 +54,21 @@ def menu_art(game, write):
     if (width,height) != (540,416):
         raise ValueError("Unsupported Single Event artwork")
     art = Path(__file__).parent / "dc_render/experiments/native-menu/art"
-    def wide_tile(filename, uid):
+    def artwork(filename, uid, w, h):
         blocks = (art / filename).read_bytes()
-        if len(blocks) != 560 * 200:
+        if w % 4 or h % 4 or len(blocks) != w*h:
             raise ValueError(f"Invalid BC7 tile: {filename}")
-        return tile(single, uid, 560, 200, lambda x,y: blocks[(140*y+x)*16:(140*y+x+1)*16])
+        pitch = w//4
+        return tile(single, uid, w, h, lambda x,y: blocks[(pitch*y+x)*16:(pitch*y+x+1)*16])
     additions = [
-        ("dc_single_wide", wide_tile("single-event.bc7",base_uid+1)),
-        ("dc_split_wide", wide_tile("split-screen.bc7",base_uid+2)),
+        ("dc_single_wide", artwork("single-event.bc7",base_uid+1,560,200)),
+        ("dc_split_wide", artwork("split-screen.bc7",base_uid+2,560,200)),
+        ("dc_settings", artwork("main.bc7",base_uid+3,560,640)),
+        ("dc_driver_one", artwork("driver-one.bc7",base_uid+4,792,288)),
+        ("dc_driver_two", artwork("driver-two.bc7",base_uid+5,792,288)),
+        ("dc_devices", artwork("devices.bc7",base_uid+6,520,292)),
+        ("dc_gearbox", artwork("gearbox.bc7",base_uid+7,520,292)),
+        ("dc_keyboard", artwork("keyboard.bc7",base_uid+8,520,292)),
     ]
     package = rows.pop()
     for name, blob in additions:

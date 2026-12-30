@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // Keep the port's launcher selection and startup behavior. Its children
 // inherit the Vulkan layer for the local game installation.
+static bool useSplitUI = false;
+#define DC_SPLIT_UI
 #define wWinMain OriginalBootstrapMain
 #include "../../../upstream/driveclub-042/launcher/setup/Bootstrap.cpp"
 #undef wWinMain
@@ -60,6 +62,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE prior, PWSTR command, int show
         const auto addon = Bootstrap::Join(root, L"mods\\split-screen");
         const auto manifest = Bootstrap::Join(addon, L"driveclub_split.json");
         if (Bootstrap::File(manifest) && Bootstrap::File(Bootstrap::Join(addon, L"driveclub_split.dll"))) {
+            useSplitUI = Bootstrap::File(Bootstrap::Join(root, L"DriveClub.SplitLauncher.exe")) &&
+                         Bootstrap::File(Bootstrap::Join(root, L"DriveClub.SplitLauncher.dll")) &&
+                         Bootstrap::File(Bootstrap::Join(root, L"DriveClub.SplitLauncher.runtimeconfig.json")) &&
+                         Bootstrap::File(Bootstrap::Join(root, L"DriveClub.SplitLauncher.deps.json"));
             SetEnvironmentVariableW(L"DC_NATIVE_ROOT", root.c_str());
             ConfigureLayer(addon);
             if (!Bootstrap::Wine() && !wcsstr(command, L"--check-only") && ElevatedWithoutLayer(manifest)) {

@@ -38,7 +38,7 @@ HEIGHT 650.0
 TRANSLATION 0.000 -10.000 0.000
 ''']
     for index, (label, link, x, y, width, height, value, *art) in enumerate(tiles, 1):
-        tint = "0.38 0.38 0.38 1.0" if value else "1.0 1.0 1.0 1.0"
+        tint = "0.84 0.84 0.84 1.0" if value else "1.0 1.0 1.0 1.0"
         background = (f'BG_SHADER "textured"\nBG_RGBA {tint}\nBG_TEXTURE "{art[0]}"'
                       if art else 'BG_SHADER "flat"\nBG_RGBA 0.09 0.09 0.09 0.94')
         parts.append(f'''PANEL
@@ -61,7 +61,8 @@ TRANSLATION {x:.1f} {y:.1f} 0.000
         elif value:
             title_name = title_names[index-1] if title_names else ""
             parts.append(panel_text(label,left,-height/2+42,name=title_name,font="font1_24"))
-            parts.append(panel_text(" ",left,height/2-30,f"dc_split_{value}",scale=0.96))
+            parts.append(panel_text(" ",left,height/2-30,f"dc_split_{value}",
+                                    scale=0.82 if width<600 else 0.96))
         else:
             parts.append(panel_text(label,left,-height/2+36 if art else 8,scale=0.92))
         parts.append("PANEL_END\n")
@@ -83,19 +84,16 @@ def prepare_setup(game, write):
         page(key, header, filename)
 
     cards(SETUP, "Split Screen", [
-        ("DCSPLIT_RACE", "x_location.select", -555, 0, 550, 626, None, "shared_assets:single_event_race_background"),
-        ("DCSPLIT_SETTINGS_TILE", "x_split_screen.settings", 0, -160, 548, 306, None, "shared_assets:eventsettings_bg"),
+        ("DCSPLIT_RACE", "x_location.select", -287, 0, 550, 626, None, "shared_assets:single_event_race_background"),
+        ("DCSPLIT_SETTINGS_TILE", "x_split_screen.settings", 287, 0, 550, 626, None, "patch-laura:dc_settings"),
     ])
-    rows = [
-        ("DCSPLIT_NAME1", "edit_name1", "name1", "patch-laura:dc_single_wide"),
-        ("DCSPLIT_NAME2", "edit_name2", "name2", "patch-laura:dc_split_wide"),
-        ("DCSPLIT_DEVICES", "devices", "devices", "shared_assets:eventsettings_bg"),
-        ("DCSPLIT_GEARBOXES", "gearboxes", "gearboxes", "shared_assets:eventsettings_bg"),
-        ("DCSPLIT_KEYBOARD", "keyboard", "keyboard", "shared_assets:eventsettings_bg"),
-    ]
+    # Two equal player banners and three control tiles span the same 1608 units.
     cards("x_split_screen.settings", "DCSPLIT_SETTINGS", [
-        (title, "x_split_screen."+target, (i%2-.5)*806, (i//2-1)*195, 792, 182, field, art)
-        for i,(title,target,field,art) in enumerate(rows)
+        ("DCSPLIT_NAME1", "x_split_screen.edit_name1", -408,-158,792,288,"name1","patch-laura:dc_driver_one"),
+        ("DCSPLIT_NAME2", "x_split_screen.edit_name2", 408,-158,792,288,"name2","patch-laura:dc_driver_two"),
+        ("DCSPLIT_DEVICES", "x_split_screen.devices", -544,156,520,292,"devices","patch-laura:dc_devices"),
+        ("DCSPLIT_GEARBOXES", "x_split_screen.gearboxes", 0,156,520,292,"gearboxes","patch-laura:dc_gearbox"),
+        ("DCSPLIT_KEYBOARD", "x_split_screen.keyboard", 544,156,520,292,"keyboard","patch-laura:dc_keyboard"),
     ])
     cards("x_split_screen.gearboxes", "DCSPLIT_GEARBOXES", [
         (" ", f"x_split_screen.gear{seat}", (seat-1.5)*806, 0, 792, 164, f"gear{seat}")

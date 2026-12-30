@@ -10,7 +10,21 @@ local updatePlayers
 
 function OnNewLap(...)
   local race = rawget(_G, "DCSplitScreenRace")
-  if race and race.cars then return lapLocal(...) end
+  if race and race.cars then
+    -- Use the time at the line that the game submits to the results table.
+    local car, completed, raceTime = ...
+    -- lapLocal sends Finished, so IsFinished can still be false here.
+    if completed >= Controller.props.kNumLaps and type(raceTime) == "number" and raceTime > 0 and race.finishMs then
+      for seat, driver in ipairs(race.cars) do
+        if Actor.GetActorId(driver) == Actor.GetActorId(car) then
+          race.finishMs[seat] = race.finishMs[seat] or raceTime
+          report("finish P" .. seat .. " ms=" .. tostring(race.finishMs[seat]))
+          break
+        end
+      end
+    end
+    return lapLocal(...)
+  end
   return lap(...)
 end
 
@@ -20,6 +34,7 @@ function OnEnterState(...)
   local race = rawget(_G, "DCSplitScreenRace")
   if not race or not race.cars then return end
   race.readCountdownCameras = nil
+  race.finishMs = {}
   if not race.retail and race.rain ~= "" then Event.SendEvent(global, "StartDrivingPrecipitation") end
   report("local racing ready")
   local function finish()

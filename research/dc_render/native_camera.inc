@@ -21,6 +21,11 @@ static int camera_installed;
 static void *camera_code;
 enum { CAMERA_CODE_CAPACITY=8192 };
 static size_t camera_code_used;
+static void camera_reserve_code(void) {
+    /* A nearby gateway keeps the RIP-relative lea within signed 32-bit range. */
+    for(uintptr_t at=0x810000000;at<0x820000000 && !camera_code;at+=0x10000)
+        camera_code=VirtualAlloc((void*)at,CAMERA_CODE_CAPACITY,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE);
+}
 typedef __attribute__((sysv_abi)) float (*CameraInputFn)(void*,const char*);
 typedef __attribute__((sysv_abi)) void (*CameraUpdateFn)(void*,float,float);
 typedef __attribute__((sysv_abi)) unsigned char (*CameraHasInputFn)(void*);
@@ -252,9 +257,7 @@ static void camera_install(void) {
             if(i!=1 || !(port_update=camera_port_update((const unsigned char *)addresses[i]))) return;
         }
     }
-    /* A nearby gateway keeps the one RIP-relative lea within signed 32-bit range. */
-    for(uintptr_t at=0x810000000;at<0x820000000 && !camera_code;at+=0x10000)
-        camera_code=VirtualAlloc((void*)at,CAMERA_CODE_CAPACITY,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE);
+    camera_reserve_code();
     if(!camera_code) { camera_installed=-1; fprintf(stderr,"Split camera: no gateway memory\n"); return; }
     camera_original_input=(CameraInputFn)camera_detour(addresses[0],(void*)camera_input,13,0);
     if(port_update) {

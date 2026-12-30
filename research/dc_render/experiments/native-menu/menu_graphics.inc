@@ -45,6 +45,7 @@ static void menu_prepare_graphics(void) {
     if(!basename || _wcsicmp(basename+1,L"DriveClubGame.exe")) return;
     const DWORD length=GetEnvironmentVariableW(L"DC_NATIVE_ROOT",root,MAX_PATH);
     if(!length || length>=MAX_PATH) return;
+    menu_prepare_memory(root);
     if(swprintf(target,MAX_PATH,L"%ls\\mods\\global.rpk",root)<0 ||
        swprintf(temporary,MAX_PATH,L"%ls\\mods\\split-screen\\global-%lu.tmp",root,
                 (unsigned long)GetCurrentProcessId())<0) return;

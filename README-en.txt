@@ -1,4 +1,4 @@
-DRIVECLUB Split Screen 0.2.2-rc.1
+DRIVECLUB Split Screen 0.2.2
 
 Original mod by nuvsyakoetakoe.
 Copyright © 2026 nuvsyakoetakoe.
@@ -12,6 +12,10 @@ Windows x64, CUSA00003 with game update 1.28 and a configured DRIVECLUB port
 0.4.2, 0.5.0 or 0.5.1. Start a normal race once before installation.
 The game itself is not included.
 
+With output and render resolution both set to Default, the mod reserves
+336 MiB more game memory at startup for split-screen mirrors. Your
+resolution settings and the port's higher memory profiles stay unchanged.
+
 Offline installation
 
 1. Close the game and launcher. Extract the mod ZIP to a separate folder.
@@ -20,6 +24,8 @@ Offline installation
    to 0.5.1. Cancel leaves it untouched. On 0.5.1 only the mod is installed.
    Newer and unknown versions are left alone.
 4. Open the same DriveClub.exe without administrator privileges.
+   The Windows launcher shows "+ SPLIT SCREEN MOD 0.2.2" next to the
+   port version. This identifies the installed mod, even before you play.
    Keep Setup for removal.
 
 If Split Screen is missing or the player and device fields are blank, check

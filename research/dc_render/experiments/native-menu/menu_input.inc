@@ -112,7 +112,7 @@ static int menu_controls(void *lua) {
                 .brake=frame>=begin+600 && frame<begin+1680};
         }
     }
-    static int exercise_views=-1;
+    static int exercise_views=-1,exercise_mirrors=-1;
     static int surface_test=-1;
     if(surface_test<0) surface_test=getenv("DC_QA_SURFACE_TEST")!=NULL;
     if(surface_test) {
@@ -125,7 +125,15 @@ static int menu_controls(void *lua) {
         }
     }
     if(exercise_views<0) exercise_views=getenv("DC_QA_VIEW_TEST")!=NULL;
-    if(exercise_views) {
+    if(exercise_mirrors<0) exercise_mirrors=getenv("DC_QA_MIRROR_TEST")!=NULL;
+    if(exercise_mirrors) {
+        /* From chase, reach dash on both seats, then stagger cockpit entry and exit. */
+        const unsigned frame=menu_input_sequence;
+        const int both=frame>=300 && frame<663 && (frame-300)%120<3;
+        controls[0].cycle=both || frame-1020<3 || frame-1380<3;
+        controls[1].cycle=both || frame-840<3 || frame-1200<3;
+        controls[0].gas=controls[1].gas=frame>=300?0.7f:0;
+    } else if(exercise_views) {
         const unsigned frame=menu_input_sequence;
         controls[0].cycle=frame>=180 && frame<=780 && (frame-180)%120<3;
         controls[1].cycle=frame>=900 && frame<=1500 && (frame-900)%120<3;

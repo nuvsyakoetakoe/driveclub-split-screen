@@ -9,9 +9,10 @@
 #include <string.h>
 static ULONGLONG start,last;
 #ifdef DC_NATIVE_MENU
-static LONG menu_race_active;
+static LONG __attribute__((used)) menu_race_active;
 static void *volatile menu_primary_handle;
 static LONG menu_frontend_ready;
+#include "experiments/native-menu/menu_memory.inc"
 #include "experiments/native-menu/menu_graphics.inc"
 #endif
 #include "native_camera.inc"
@@ -60,6 +61,7 @@ static uint32_t image_count;
 static void menu_report_viewports(uint32_t count,const VkViewport *views);
 #endif
 #include "experiments/native-menu/menu_motion.inc"
+#include "experiments/native-menu/menu_draw_buffer.inc"
 #endif
 #ifdef DC_EXPOSURE_QA
 #include "experiments/exposure_shaders_qa.inc"
@@ -75,6 +77,7 @@ static VkResult VKAPI_CALL make_instance(const VkInstanceCreateInfo *ci,const Vk
     if(!li) return VK_ERROR_INITIALIZATION_FAILED;
 #ifdef DC_NATIVE_MENU
     menu_prepare_graphics();
+    menu_prepare_draw_buffer();
 #endif
     next_i=li->u.pLayerInfo->pfnNextGetInstanceProcAddr;
     li->u.pLayerInfo=li->u.pLayerInfo->pNext;
@@ -95,6 +98,9 @@ static VkResult VKAPI_CALL make_device(VkPhysicalDevice phys,const VkDeviceCreat
         dev=*out; gpu=phys; family=ci->pQueueCreateInfos[0].queueFamilyIndex;
 #ifdef DC_NATIVE_MENU
         menu_motion_device();
+        /* A present can overlap command recording for the next frame. Finish
+         * installing the host draw callbacks before the device is returned. */
+        menu_motion_install();
 #endif
     }
     return r;
@@ -236,8 +242,13 @@ static VkResult VKAPI_CALL present(VkQueue q,const VkPresentInfoKHR *p) {
 #endif
     camera_poll();
 #ifdef DC_NATIVE_MENU
-    menu_motion_install();
     InterlockedIncrement(&menu_display_epoch);
+    static LONG skipped;
+    LONG count=menu_missing_buffers;
+    if(count!=skipped) {
+        if(!skipped || count/100!=skipped/100) printf("Split draw: skipped empty buffers=%ld\n",count);
+        skipped=count;
+    }
 #ifdef DC_FEEDBACK_QA
     menu_count_present();
 #endif

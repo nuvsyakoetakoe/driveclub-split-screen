@@ -1,4 +1,4 @@
-"""DRIVECLUB Split Screen 0.2.2-rc.1 offline installer for Windows."""
+"""DRIVECLUB Split Screen 0.2.2 offline installer for Windows."""
 # Copyright (C) 2026 nuvsyakoetakoe. SPDX-License-Identifier: GPL-2.0-only
 import argparse
 import contextlib
@@ -231,8 +231,8 @@ def run(root, operation, bundle, language='en', approved_port=None):
             if changes_launcher:
                 require(digest(root / BACKUP) == stock, 'Original launcher backup is missing or changed')
         if operation == 'remove' and previous is None:
-            print('Split Screen 0.2.2-rc.1 is not installed here.')
-            return translate('Split Screen 0.2.2-rc.1 is not installed here.', language)
+            print('Split Screen 0.2.2 is not installed here.')
+            return translate('Split Screen 0.2.2 is not installed here.', language)
         plan = []
         def put(rel, blob):
             old = digest(root / rel)
@@ -306,7 +306,7 @@ def run(root, operation, bundle, language='en', approved_port=None):
             check_running(root)
         commit(root, tx, plan, allowed)
         if operation == 'remove':
-            print('Split Screen 0.2.2-rc.1 removed.' + (' Original launcher restored.' if changes_launcher else ''))
+            print('Split Screen 0.2.2 removed.' + (' Original launcher restored.' if changes_launcher else ''))
             message = translate('Split Screen removed.', language)
             if changes_launcher:
                 message += ' ' + translate('Original launcher restored.', language)
@@ -314,7 +314,7 @@ def run(root, operation, bundle, language='en', approved_port=None):
                 message += '\n' + translate('Kept the modified mods/global.rpk file.', language)
             return message
         else:
-            print('Split Screen 0.2.2-rc.1 installed and verified.')
+            print('Split Screen 0.2.2 installed and verified.')
             if updating:
                 return translate('Port updated to 0.5.1. Split Screen installed. Open DriveClub.exe to play. Backup folder: ', language) + str(backup)
             return translate('Installation complete. Open DriveClub.exe and select Drive → Split Screen.', language)
@@ -369,7 +369,7 @@ def main():
         ctypes.windll.user32.MessageBoxW(None, translate(str(exc), language), 'DRIVECLUB Split Screen — ' + title, 0x10)
         sys.exit(1)
     if interactive:
-        ctypes.windll.user32.MessageBoxW(None, message, 'DRIVECLUB Split Screen 0.2.2-rc.1', 0x40)
+        ctypes.windll.user32.MessageBoxW(None, message, 'DRIVECLUB Split Screen 0.2.2', 0x40)
 
 
 if __name__ == '__main__':

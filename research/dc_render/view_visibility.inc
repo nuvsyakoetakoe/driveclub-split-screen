@@ -53,6 +53,7 @@ static void visibility_save_matrix(int slot,void *driver) {
     ReleaseSRWLockExclusive(&visibility_snapshot_lock);
 }
 static int visibility_character_hidden[2];
+static int visibility_driver_view[2];
 typedef struct { unsigned char *address; unsigned char mask[2],hidden[2]; } VisibilityFlag;
 static VisibilityFlag visibility_parts[16384];
 typedef struct { void *object; int seat; } VisibilityQuery;
@@ -196,13 +197,16 @@ static __attribute__((sysv_abi)) void visibility_view(void *view) {
     if(visibility_seat>=0) {
         void *logic=((VisibilityGetFn)(*(uintptr_t**)view)[0x180/8])(view);
         if(visibility_seat==1) split_audio_view(view);
-        visibility_character_hidden[visibility_seat]=logic && *(int*)((unsigned char*)logic+0x10)==0 &&
+        int vehicle_camera=logic && *(int*)((unsigned char*)logic+0x10)==0;
+        visibility_character_hidden[visibility_seat]=vehicle_camera &&
             ((VisibilityDisabledFn)(uintptr_t)0x800cd3970)(logic);
         visibility_save_matrix(visibility_seat,*(void**)((unsigned char*)view+0x10));
         visibility_cabin[visibility_seat]=*(unsigned*)((unsigned char*)view+0x4c8)!=1;
         visibility_update_queries(view,visibility_seat);
         static unsigned last[2]={~0u,~0u};
         unsigned mode=logic?*(unsigned*)((unsigned char*)logic+0x228):~0u;
+        /* Only the driver's view includes the interior mirror. Dash (5) still needs HUD. */
+        visibility_driver_view[visibility_seat]=vehicle_camera && mode==0;
         if(mode!=last[visibility_seat] && (!visibility_test || visibility_test_ready[visibility_seat])) {
             last[visibility_seat]=mode;
             printf("Split visibility: P%d native camera=%u hide_character=%d\n",visibility_seat+1,mode,visibility_character_hidden[visibility_seat]);

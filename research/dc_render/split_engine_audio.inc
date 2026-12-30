@@ -202,7 +202,13 @@ static __attribute__((sysv_abi)) void split_engine_interior(void *manager,int in
     if(split_engine_p2) return;
     /* Mix_InternalCamera is an FMOD snapshot for the whole output. Applying
      * it for P1 would also filter P2's engine, even after spatial routing. */
+#ifdef DC_NATIVE_MENU
+    /* The race drops its camera actors one update before the cockpit request
+     * clears. Keep the global filter off through the transition to results. */
+    const int shared=InterlockedCompareExchange(&menu_race_active,0,0)!=0;
+#else
     const int shared=visibility_active();
+#endif
     split_engine_original_interior(manager,shared?0:interior);
 #ifdef DC_FEEDBACK_QA
     static int last_request=-1, last_applied=-1;

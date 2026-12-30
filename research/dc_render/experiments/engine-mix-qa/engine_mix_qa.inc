@@ -20,12 +20,53 @@ static bool engine_mix_put(void *stream,const void *samples,int bytes) {
     }
     return engine_mix_put_original(stream,samples,bytes);
 }
+/* Optional counters instead of a recording. Keep observing the main output
+ * after the two camera actors disappear. FMOD alternates 256-frame halves. */
+static int engine_mix_finish_stats;
+static void engine_mix_measure(const float *samples) {
+    static float halves[2][8*256],previous[8];
+    static unsigned slot,blocks,duplicates,run,longest,silent,clipped;
+    static double power,jump;
+    static ULONGLONG last,max_gap,from;
+    const ULONGLONG now=GetTickCount64();
+    if(last && now-last>max_gap) max_gap=now-last;
+    last=now;
+    if(!from) from=now;
+    int empty=1;
+    for(unsigned i=0;i<8*256;i++) {
+        const float x=samples[i],delta=fabsf(x-previous[i%8]);
+        previous[i%8]=x;
+        if(x!=0) empty=0;
+        if(fabsf(x)>1) clipped++;
+        power+=(double)x*x;
+        if(delta>jump) jump=delta;
+    }
+    if(empty) silent++;
+    if(!empty && (!memcmp(halves[slot],samples,sizeof halves[0]) ||
+                  !memcmp(halves[slot^1],samples,sizeof halves[0]))) {
+        duplicates++;
+        if(++run>longest) longest=run;
+    } else run=0;
+    memcpy(halves[slot],samples,sizeof halves[0]);
+    slot^=1;
+    blocks++;
+    if(now-from>=100) {
+        printf("Finish PCM ms=%llu rms=%.6f gap=%llu repeat=%u streak=%u silent=%u clip=%u delta=%.5f blocks=%u\n",
+               now-start,sqrt(power/(2048*blocks)),max_gap,duplicates,longest,silent,clipped,jump,blocks);
+        from=now;
+        blocks=duplicates=longest=silent=clipped=0;
+        power=jump=0;
+        max_gap=0;
+    }
+}
 static __attribute__((sysv_abi)) int engine_mix_pcm(int handle,const float *samples) {
     static double power;
     static unsigned count;
     static ULONGLONG from;
     static FILE *recording;
-    if(handle==0x20000000 && samples && visibility_active()) {
+    if(engine_mix_finish_stats && handle==0x20000000 && samples) {
+        engine_mix_measure(samples);
+    } else if(handle==0x20000000 && samples && visibility_active()) {
         const ULONGLONG now=GetTickCount64();
         if(!from) {
             from=now;
@@ -58,7 +99,8 @@ static void engine_mix_install(void) {
     void *volatile *slot=(void *volatile *)0x80166f7b0;
     DWORD previous,ignored;
     if(!*slot || !VirtualProtect((void *)slot,sizeof(*slot),PAGE_READWRITE,&previous)) return;
-    if(getenv("DC_QA_BMW_IMPACT"))
+    engine_mix_finish_stats=getenv("DC_QA_FINISH_AUDIO")!=NULL;
+    if(!engine_mix_finish_stats && getenv("DC_QA_BMW_IMPACT"))
         camera_hook_sdl("SDL_PutAudioStreamData",engine_mix_put,&engine_mix_put_original);
     engine_mix_original_pcm=(EngineMixPcmFn)*slot;
     InterlockedExchangePointer(slot,(void *)engine_mix_pcm);

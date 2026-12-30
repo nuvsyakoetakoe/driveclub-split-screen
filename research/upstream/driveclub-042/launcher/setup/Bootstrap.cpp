@@ -27,7 +27,11 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     }
     LocalFree(argv);
     const bool fallback = Bootstrap::Wine() || native;
-    const auto target = Bootstrap::Join(root, Bootstrap::Target(fallback, false));
+    const auto target = Bootstrap::Join(root,
+#ifdef DC_SPLIT_UI
+        !fallback && useSplitUI ? L"DriveClub.SplitLauncher.exe" :
+#endif
+        Bootstrap::Target(fallback, false));
     auto error = [&](const wchar_t* message) {
         if (!check) MessageBoxW(nullptr, message, L"DRIVECLUB", MB_OK | MB_ICONERROR);
         return 1;

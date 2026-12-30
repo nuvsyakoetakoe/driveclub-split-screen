@@ -237,7 +237,7 @@ static void menu_draw_record(void *raster,void *pipeline,const void *draw,bool i
 }
 
 static void menu_motion_install(void) {
-    if(menu_original_taa || camera_installed!=1) return;
+    if(menu_original_taa || !getenv("DC_SPLIT_CAMERA") || !getenv("DC_NATIVE_ROOT")) return;
     const uintptr_t base=(uintptr_t)GetModuleHandleW(NULL);
     static const unsigned char head[]={0x55,0x41,0x57,0x41,0x56,0x41,0x55,0x41,0x54,0x56,0x57,0x53,
         0x48,0x81,0xec,0x28,0x01,0,0};
@@ -257,6 +257,8 @@ static void menu_motion_install(void) {
         if(memcmp((const void*)functions[i],expected,sizeof(expected))) return;
     }
     if(memcmp((void*)copy,copy_call,sizeof(copy_call))) return;
+    camera_reserve_code();
+    if(!camera_code) return;
     if(modern) menu_aa=(MenuAaLayout){0x370,0x374,0x378,0x3a4,0x3b4,6,48};
     menu_taa_copy_return=copy+sizeof(copy_call);
     menu_original_reconstruct=(__typeof__(menu_original_reconstruct))camera_detour(reconstruct,

@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 
 from build_payload import ROOT, write_payload
+from build_ui import build_ui
 from install_driveclub_menu import prepare_payload
 from ports import PORTS
 
@@ -17,8 +18,9 @@ def main():
     p.add_argument('--assets', type=Path, required=True, help='Directory containing game.ndx')
     p.add_argument('--stock-launcher', type=Path, required=True, help='Original DriveClub.exe, port 0.5.1')
     p.add_argument('--vulkan-include', type=Path, required=True)
+    p.add_argument('--port-source', type=Path, default=ROOT / 'driveclub-recomp-0.5.1-source.zip')
     p.add_argument('--zig', default='zig')
-    p.add_argument('--output', type=Path, default=ROOT / 'output/driveclub-release-022-rc1')
+    p.add_argument('--output', type=Path, default=ROOT / 'output/driveclub-release-022')
     args = p.parse_args()
     if hashlib.sha256(args.stock_launcher.read_bytes()).hexdigest() != PORTS['0.5.1']['DriveClub.exe']:
         p.error('The original 0.5.1 launcher is required.')
@@ -37,7 +39,15 @@ def main():
                     render / 'capture.c', '-luser32', '-lgdi32', '-o', native_dir / 'driveclub_split.dll'], check=True)
     previous = {version: json.loads(Path(__file__).with_name(name).read_bytes())
                 for version, name in [('0.1.0', 'upgrade-010.json'), ('0.2.0', 'upgrade-020.json'),
-                                       ('0.2.1-preview', 'upgrade-021.json'), ('0.2.1-rc.1', 'upgrade-021-rc1.json'), ('0.1.0-dev', 'upgrade-dev.json')]}
+                                       ('0.2.1-preview', 'upgrade-021.json'), ('0.2.1-rc.1', 'upgrade-021-rc1.json'),
+                                       ('0.2.2-rc.1', 'upgrade-022-rc1.json'),
+                                       ('0.2.2-rc.2', 'upgrade-022-rc2.json'),
+                                       ('0.2.2-rc.3', 'upgrade-022-rc3.json'),
+                                       ('0.2.2-rc.4', 'upgrade-022-rc4.json'),
+                                       ('0.2.2-rc.5', 'upgrade-022-rc5.json'),
+                                       ('0.2.2-rc.6', 'upgrade-022-rc6.json'),
+                                       ('0.2.2-rc.7', 'upgrade-022-rc7.json'),
+                                       ('0.2.2', 'upgrade-022-local.json'), ('0.1.0-dev', 'upgrade-dev.json')]}
     # The published 0.2.1 installer differed from its preview in these two binaries.
     previous['0.2.1'] = {
         **previous['0.2.1-preview'],
@@ -47,6 +57,7 @@ def main():
     with tempfile.TemporaryDirectory(dir=native_dir) as directory:
         stage = Path(directory)
         prepare_payload(args.assets, stage, native_dir)
+        build_ui(args.port_source.resolve(), stage)
         paths = [p.relative_to(stage).as_posix() for p in stage.rglob('*') if p.is_file()]
         write_payload(native_dir / 'payload.zip', paths, lambda rel: (stage / rel).read_bytes(),
                       previous, args.assets, args.stock_launcher)

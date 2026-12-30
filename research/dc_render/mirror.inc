@@ -18,6 +18,11 @@ static __attribute__((sysv_abi)) unsigned char mirror_enabled(void *config,unsig
     if(!*((unsigned char*)config+0x19) || index>=3) return 0;
     unsigned char *root=mirror_root(config);
     if(!root) return 0;
+    /* Only suppress the HUD draw in 1.28. The car's mirrors use the same texture. */
+    if(index==0 && (uintptr_t)__builtin_return_address(0)==0x8004a1946) {
+        for(int seat=0;seat<2;seat++)
+            if(root==mirror_roots[seat] && visibility_driver_view[seat]) return 0;
+    }
     void *view=*(void**)(root+0x140+8*index);
     typedef __attribute__((sysv_abi)) unsigned (*StateFn)(void*);
     return ((StateFn)(*(uintptr_t**)view)[0x60/8])(view)!=0;
@@ -117,8 +122,7 @@ static void mirror_install(void) {
            (memory.Protect&(PAGE_GUARD|PAGE_NOACCESS))) return;
         if(memcmp((void*)addresses[i],prologue,13)) return;
     }
-    for(uintptr_t at=0x810000000;at<0x820000000 && !camera_code;at+=0x10000)
-        camera_code=VirtualAlloc((void*)at,CAMERA_CODE_CAPACITY,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE);
+    camera_reserve_code();
     if(!camera_code) { mirror_installed=-1; return; }
     mirror_original_model=(MirrorModelFn)camera_detour(addresses[0],(void*)mirror_update_model,13,0);
     mirror_original_update=(MirrorUpdateFn)camera_detour(addresses[1],(void*)mirror_update,13,0);

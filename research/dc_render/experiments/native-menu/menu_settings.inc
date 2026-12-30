@@ -262,6 +262,7 @@ static void menu_clear_scene(int leaving_event) {
     memset(stencil_collectors,0,sizeof(stencil_collectors));
     ReleaseSRWLockExclusive(&stencil_lock);
     memset(visibility_cabin,0,sizeof(visibility_cabin));
+    memset(visibility_driver_view,0,sizeof(visibility_driver_view));
     memset(visibility_views,0,sizeof(visibility_views));
     memset(visibility_character_models,0,sizeof(visibility_character_models));
     memset(visibility_full_models,0,sizeof(visibility_full_models));

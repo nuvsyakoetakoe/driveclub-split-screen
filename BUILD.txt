@@ -1,4 +1,4 @@
-DRIVECLUB Split Screen 0.2.2-rc.1
+DRIVECLUB Split Screen 0.2.2
 Copyright (C) 2026 nuvsyakoetakoe
 
 Building on Windows x64
@@ -20,6 +20,11 @@ CUSA00003 installation with update 1.28. It also needs the original port
    The assets folder contains game.ndx and gameNNN.dat. The headers folder
    contains vulkan/vk_layer.h.
 
+   Install the .NET SDK with the .NET 8 Windows Desktop targeting pack
+   and x64 app host. Copy driveclub-recomp-0.5.1-source.zip from the
+   release's Source folder into the build root. The build compiles a
+   separate WPF launcher using build_ui.py and SplitHeader.cs.
+
 2. Compile the launcher and rendering module, generate the Lua and menu
    files, then build the installation patches.
 
@@ -28,14 +33,14 @@ CUSA00003 installation with update 1.28. It also needs the original port
 3. Build the installer and assemble the distribution.
 
    python -m pip install PyInstaller==6.17.0
-   Place the official Windows ZIP and the upstream source ZIP in the build root.
+   Place the official Windows ZIP alongside the upstream source ZIP.
    https://github.com/OverkillLabs3/driveclub-recomp/releases/download/v0.5.1/driveclub-recomp-0.5.1-win64.zip
    https://codeload.github.com/OverkillLabs3/driveclub-recomp/zip/refs/tags/v0.5.1
 
    python research/driveclub_release/freeze.py driveclub-recomp-0.5.1-win64.zip
    python research/driveclub_release/package.py --port-source driveclub-recomp-0.5.1-source.zip
 
-The ZIP is written to publish/driveclub-split-screen/0.2.2-rc.1/. The original
+The ZIP is written to publish/driveclub-split-screen/0.2.2/. The original
 port launcher source and its license are under research/upstream/.
 COPYING.txt contains the terms for the original mod code. The PNG menu
 artwork and corresponding BC7 texture inputs are in
@@ -49,5 +54,8 @@ Vulkan-Headers 1.2.198 и компилятор Lua 5.1.5 x64 в .tools/luac51.ex
 В первом шаге укажите папку со своими файлами game.ndx и gameNNN.dat
 версии игры 1.28, исходный лаунчер порта 0.5.1 и каталог заголовков
 Vulkan. Можно использовать резервную копию исходного лаунчера.
-Второй шаг собирает мод, третий — установщик и релизный ZIP.
-На третьем шаге поместите в корень сборки архив порта и исходники 0.5.1 по ссылкам выше. Используйте имена из команд.
+До второго шага установите .NET SDK с Windows Desktop targeting pack
+для .NET 8 и x64 app host. Положите driveclub-recomp-0.5.1-source.zip
+из папки Source в корень сборки. На втором шаге собираются мод и отдельный
+интерфейс лаунчера. На третьем добавьте архив порта для Windows рядом
+с исходниками 0.5.1 и соберите установщик и ZIP.
