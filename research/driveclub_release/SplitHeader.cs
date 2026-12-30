@@ -21,7 +21,7 @@ public partial class MainWindow
             {
                 var version = File.ReadAllText(marker).Trim();
                 if (Regex.IsMatch(version, @"\A[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?\z"))
-                    return label + " " + version;
+                    return label + " " + version.Replace("-hotfix", " HOTFIX");
             }
         }
         catch (IOException) { }

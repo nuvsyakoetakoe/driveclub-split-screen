@@ -162,7 +162,8 @@ static void menu_scene_constants(VkCommandBuffer cmd,VkPipelineLayout layout,VkS
     menu_scene.draw.cmd=cmd;
     menu_scene.draw.layout=layout;
     menu_scene.draw.constant_size=0;
-    if(layout==(VkPipelineLayout)menu_display_layout && !offset && size<=MENU_SCENE_CONSTANTS) {
+    if((layout==(VkPipelineLayout)menu_display_layout || menu_aa.valid==0x370) &&
+       !offset && size<=MENU_SCENE_CONSTANTS) {
         memcpy(menu_scene.draw.constants,data,size);
         menu_scene.draw.stages=stages;
         menu_scene.draw.constant_size=size;
@@ -182,11 +183,19 @@ static void menu_scene_descriptors(VkCommandBuffer cmd,VkPipelineLayout layout,u
             break;
         }
     }
-    if(layout!=(VkPipelineLayout)menu_display_layout || (uint32_t)menu_color_slot>=n ||
-       d->cmd!=cmd || d->layout!=layout || !d->constant_size) return;
-    if(writes[menu_color_slot].descriptorType!=VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE) return;
+    if(d->cmd!=cmd || d->layout!=layout || !d->constant_size) return;
+    /* On 0.5.1 the two display shaders differ by one extra sampled image
+     * before the scene. The lower draw alone sees the resolved image. */
+    uint32_t slot=(uint32_t)menu_color_slot;
+    if(layout!=(VkPipelineLayout)menu_display_layout) {
+        if(menu_aa.valid!=0x370 || (n!=8 && n!=9)) return;
+        slot=n-7;
+        for(unsigned j=1;j<=slot+2;j++)
+            if(writes[j].descriptorType!=VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE || !writes[j].pImageInfo) return;
+    }
+    if(slot>=n || writes[slot].descriptorType!=VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE) return;
     d->count=n;
-    d->source_slot=menu_color_slot;
+    d->source_slot=slot;
     for(uint32_t i=0;i<n;i++) {
         const VkWriteDescriptorSet *w=&writes[i];
         if(w->pNext || w->descriptorCount!=1 || w->dstArrayElement) return;
@@ -227,6 +236,19 @@ static void menu_scene_bind(VkCommandBuffer cmd,MenuSceneDraw *d) {
     if(menu_scene.counted_scissor) menu_vk_scissor_count(cmd,1,&d->scissor);
     else menu_vk_scissor(cmd,0,1,&d->scissor);
 }
+static int menu_scene_compatible(const MenuSceneDraw *a,const MenuSceneDraw *b) {
+    if(a->pipeline==b->pipeline && a->layout==b->layout && a->source_slot==b->source_slot) return 1;
+    if(menu_aa.valid!=0x370 || !a->pipeline || !b->pipeline ||
+       !((a->count==8 && b->count==9) || (a->count==9 && b->count==8)) ||
+       a->source_slot+7!=a->count || b->source_slot+7!=b->count ||
+       a->constant_size!=b->constant_size || a->stages!=b->stages ||
+       !a->attachment || a->attachment!=b->attachment) return 0;
+    for(unsigned i=0;i<7;i++)
+        if(a->writes[a->source_slot+i].descriptorType!=b->writes[b->source_slot+i].descriptorType) return 0;
+    return a->writes[a->source_slot+1].descriptorType==VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE &&
+           a->images[a->source_slot+1].imageView &&
+           a->images[a->source_slot+1].imageView==b->images[b->source_slot+1].imageView;
+}
 static void VKAPI_CALL menu_scene_draw(VkCommandBuffer cmd,uint32_t vertices,uint32_t instances,
                                        uint32_t first,uint32_t base) {
     if(!menu_scene_active()) {
@@ -258,9 +280,8 @@ static void VKAPI_CALL menu_scene_draw(VkCommandBuffer cmd,uint32_t vertices,uin
             upper=menu_upper;
             menu_upper.cmd=VK_NULL_HANDLE;
             ReleaseSRWLockExclusive(&menu_upper_lock);
-            /* A scheduler flush may split one display pass across two command
-             * buffers. Its two triangles still use the same display pipeline
-             * and the same frame's vertex upload stream. */
+            /* A scheduler flush may split one display pass across command buffers.
+             * Both draws must still refer to the same frame and vertex stream. */
             const uint32_t elapsed=(uint32_t)d->epoch-(uint32_t)upper.epoch;
             const int same_target=upper.attachment && upper.attachment==d->attachment;
 #ifdef DC_FEEDBACK_QA
@@ -268,11 +289,12 @@ static void VKAPI_CALL menu_scene_draw(VkCommandBuffer cmd,uint32_t vertices,uin
 #endif
             if(upper.cmd && upper.viewport.width==d->viewport.width && upper.vertex==d->vertex && ((same_target && elapsed<=1) ||
                (!upper.attachment && !d->attachment && !elapsed && upper.cmd==cmd)) &&
-               upper.pipeline==d->pipeline && upper.layout==d->layout &&
-               upper.generation==d->generation && upper.source_slot==d->source_slot) {
+               upper.generation==d->generation && menu_scene_compatible(&upper,d)) {
                 upper.images[upper.source_slot]=d->images[d->source_slot];
+                if(upper.pipeline!=d->pipeline) menu_vk_pipeline(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,upper.pipeline);
                 menu_scene_bind(cmd,&upper);
                 menu_vk_draw(cmd,vertices,instances,first,base);
+                if(upper.pipeline!=d->pipeline) menu_vk_pipeline(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,d->pipeline);
                 menu_scene_bind(cmd,d);
 #ifdef DC_FEEDBACK_QA
                 if(menu_pass_counts.active) InterlockedIncrement(&menu_pass_counts.sampled[0]);

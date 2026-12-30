@@ -107,7 +107,7 @@ def main():
                   expected, game, game / 'mods/split-screen/DriveClub.stock.exe', version='0.1.0')
 
 
-def write_payload(output, paths, read, previous, assets, original_launcher, version='0.2.2'):
+def write_payload(output, paths, read, previous, assets, original_launcher, version='0.2.2-hotfix'):
     manifest = dict(version=version, files={}, assets={}, upgrade_from=previous)
     with ZipFile(output, 'w', ZIP_DEFLATED, compresslevel=9) as z:
         for path in sorted(paths):

@@ -20,7 +20,7 @@ def main():
     p.add_argument('--vulkan-include', type=Path, required=True)
     p.add_argument('--port-source', type=Path, default=ROOT / 'driveclub-recomp-0.5.1-source.zip')
     p.add_argument('--zig', default='zig')
-    p.add_argument('--output', type=Path, default=ROOT / 'output/driveclub-release-022')
+    p.add_argument('--output', type=Path, default=ROOT / 'output/driveclub-release-022-hotfix')
     args = p.parse_args()
     if hashlib.sha256(args.stock_launcher.read_bytes()).hexdigest() != PORTS['0.5.1']['DriveClub.exe']:
         p.error('The original 0.5.1 launcher is required.')
@@ -47,7 +47,10 @@ def main():
                                        ('0.2.2-rc.5', 'upgrade-022-rc5.json'),
                                        ('0.2.2-rc.6', 'upgrade-022-rc6.json'),
                                        ('0.2.2-rc.7', 'upgrade-022-rc7.json'),
-                                       ('0.2.2', 'upgrade-022-local.json'), ('0.1.0-dev', 'upgrade-dev.json')]}
+                                       ('0.2.2-local', 'upgrade-022-local.json'),
+                                       ('0.2.2', 'upgrade-022.json'),
+                                       ('0.2.3-test.1', 'upgrade-023-test1.json'),
+                                       ('0.2.3-test.2', 'upgrade-023-test2.json'), ('0.1.0-dev', 'upgrade-dev.json')]}
     # The published 0.2.1 installer differed from its preview in these two binaries.
     previous['0.2.1'] = {
         **previous['0.2.1-preview'],

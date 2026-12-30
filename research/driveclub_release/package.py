@@ -16,9 +16,9 @@ parser.add_argument('--stock-launcher', action='store_true')
 parser.add_argument('--port-source', type=Path)
 args = parser.parse_args()
 stock = args.stock_launcher
-version = '0.1.0' if stock else '0.2.2'
+version = '0.1.0' if stock else '0.2.2-hotfix'
 output = root / 'publish/driveclub-split-screen' / version
-build = root / ('output/driveclub-release-010' if stock else 'output/driveclub-release-022')
+build = root / ('output/driveclub-release-010' if stock else 'output/driveclub-release-022-hotfix')
 if stock:
     output = output / 'stock-launcher'
     build = build / 'stock-launcher'

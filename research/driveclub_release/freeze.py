@@ -9,7 +9,7 @@ from port_update import ARCHIVE_SHA, ARCHIVE
 
 src = Path(__file__).resolve().parent
 root = src.parents[1]
-build = root / 'output/driveclub-release-022'
+build = root / 'output/driveclub-release-022-hotfix'
 parser = argparse.ArgumentParser()
 parser.add_argument('archive', type=Path)
 args = parser.parse_args()

@@ -31,7 +31,7 @@ static _Thread_local int env_start_seat=-1;
 static SRWLOCK env_voice_lock=SRWLOCK_INIT;
 typedef struct { void *source; int seat; ULONGLONG seen; } EnvOwner;
 static EnvOwner env_owners[256];
-typedef struct { void *parent,*group,*effect; int seat,amount; } EnvBus;
+typedef struct { void *parent,*group,*effect,*tone; int seat,amount,inside; } EnvBus;
 static EnvBus env_buses[16];
 
 static EnvOwner *env_owner(void *source,int allocate) {
@@ -73,12 +73,27 @@ static __attribute__((sysv_abi)) void env_start(void *manager,void *source) {
     env_start_seat=previous;
 }
 static void env_release_bus(EnvBus *bus) {
+    if(bus->tone) {
+        if(bus->inside) ((EnvRemoveEffect)0x800a170c0)(bus->group,bus->tone);
+        ((EnvRelease)0x800a20510)(bus->tone);
+    }
     if(bus->effect) {
         ((EnvRemoveEffect)0x800a170c0)(bus->group,bus->effect);
         ((EnvRelease)0x800a20510)(bus->effect);
     }
     if(bus->group) ((EnvRelease)0x800a1a460)(bus->group);
     memset(bus,0,sizeof(*bus));
+}
+/* An independent low-pass on the driver's own child bus. Leave the
+ * exterior path entirely dry. All graph changes use env_voice_lock. */
+static void env_tone(EnvBus *bus,int inside) {
+    if(!bus->tone || inside==bus->inside) return;
+    int err=inside?((EnvAddEffect)0x800a17050)(bus->group,0,bus->tone,NULL):
+                    ((EnvRemoveEffect)0x800a170c0)(bus->group,bus->tone);
+    if(!err) bus->inside=inside;
+#ifdef DC_FEEDBACK_QA
+    if(cabin_meter_enabled) printf("Split tone P%d: inside=%d result=%d\n",bus->seat+1,inside,err);
+#endif
 }
 static void *env_group(void *system,void *parent,int seat) {
     EnvBus *bus=NULL;
@@ -102,6 +117,14 @@ static void *env_group(void *system,void *parent,int seat) {
     bus->parent=parent;
     bus->seat=seat;
     bus->amount=-100;
+    void *tone=NULL;
+    if(!((EnvCreateEffect)0x800a41b40)(system,3,&tone) && tone) {
+        if(set(tone,0,2100.0f) || set(tone,1,1.0f)) ((EnvRelease)0x800a20510)(tone);
+        else {
+            bus->tone=tone;
+            env_tone(bus,InterlockedCompareExchange(&cabin_interior[seat],0,0)!=0);
+        }
+    }
     return bus->group;
 }
 static __attribute__((sysv_abi)) int env_play(void *system,void *sound,void *parent,int paused,void **channel) {
@@ -123,7 +146,9 @@ static void env_mix(int seat,int amount) {
     AcquireSRWLockExclusive(&env_voice_lock);
     for(unsigned i=0;i<16;i++) {
         EnvBus *bus=&env_buses[i];
-        if(!bus->effect || bus->seat!=seat || (abs(bus->amount-amount)<5 && (amount || !bus->amount))) continue;
+        if(!bus->effect || bus->seat!=seat) continue;
+        env_tone(bus,InterlockedCompareExchange(&cabin_interior[seat],0,0)!=0);
+        if((abs(bus->amount-amount)<5 && (amount || !bus->amount))) continue;
         float wet=amount?fmaxf(-80,20*log10f(0.00055f*amount)):-80;
         if(!((EnvSetting)0x800a20940)(bus->effect,3,wet)) {
             bus->amount=amount;

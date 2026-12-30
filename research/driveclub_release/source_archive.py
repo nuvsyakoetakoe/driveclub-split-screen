@@ -41,7 +41,7 @@ def create_source(root, destination):
     for name in ('build_from_source.py', 'build_payload.py', 'build_ui.py', 'SplitHeader.cs', 'package.py', 'source_archive.py',
                  'setup.py', 'setup-dialog.ps1', 'setup_text.py', 'upgrade-010.json', 'upgrade-020.json', 'ports.py',
                  'upgrade-021.json', 'upgrade-021-rc1.json', 'upgrade-022-rc1.json', 'upgrade-022-rc2.json', 'upgrade-022-rc3.json', 'upgrade-022-rc4.json', 'upgrade-022-rc5.json', 'upgrade-022-rc6.json', 'upgrade-022-rc7.json', 'upgrade-dev.json', 'port-files.json', 'port_update.py',
-                 'upgrade-022-local.json', 'freeze.py', 'check_upgrade.py',
+                 'upgrade-022-local.json', 'upgrade-022.json', 'upgrade-023-test1.json', 'upgrade-023-test2.json', 'freeze.py', 'check_upgrade.py',
                  'README-en.txt', 'README-ru.txt', 'COPYING.txt', 'BUILD.txt'):
         files.add(release / name)
     destination.parent.mkdir(parents=True, exist_ok=True)

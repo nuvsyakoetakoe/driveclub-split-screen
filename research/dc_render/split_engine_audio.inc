@@ -156,34 +156,18 @@ static __attribute__((sysv_abi)) void split_engine_switch(unsigned char *voice) 
 
 static __attribute__((sysv_abi)) void split_engine_event(unsigned char *voice,void *car,unsigned primary,
                                                         unsigned interior,unsigned first,float dt,float rpm) {
+    /* The stock "internal camera" event changes the shared mix even with
+     * Mix_InternalCamera off. Apply cockpit tone on each engine bus instead. */
     if(!split_engine_p2) {
-        split_engine_original_event(voice,car,primary,interior,first,dt,rpm);
+        split_engine_original_event(voice,car,primary,split_engine_p1?0:interior,first,dt,rpm);
         return;
     }
     const unsigned char transition=*split_engine_transition;
     *split_engine_transition=split_engine_p2_transition;
-    /* Keep the per-car engine parameters and P1's global surfaces controller. */
-    split_engine_original_event(voice,car,0,interior,first,dt,rpm);
+    split_engine_original_event(voice,car,0,0,first,dt,rpm);
     split_engine_p2_transition=*split_engine_transition;
     *split_engine_transition=transition;
-    unsigned char *engine=voice[0x59]==0?*(unsigned char **)(voice+0x70):NULL;
-    if(engine) {
-        /* Stock sends this command only to the selected player's live engine.
-         * Its other primary-only calls update the shared exciter and surfaces. */
-        if(interior && *(int *)(engine+0x10)==3) {
-            typedef __attribute__((sysv_abi)) unsigned (*SoundHash)(const char *);
-            typedef __attribute__((sysv_abi)) unsigned (*CommandIndex)(unsigned);
-            typedef __attribute__((sysv_abi)) void (*EngineCommand)(void *,unsigned);
-            static unsigned command;
-            static int initialized;
-            if(!initialized) {
-                command=((CommandIndex)0x8007d3680)(((SoundHash)0x800557b10)("internal camera"));
-                initialized=1;
-            }
-            ((EngineCommand)(*(void ***)engine)[0x48/8])(engine,command);
-        }
-        split_fx_surface(car,interior,dt,rpm);
-    }
+    if(voice[0x59]==0 && *(void **)(voice+0x70)) split_fx_surface(car,interior,dt,rpm);
 }
 
 static __attribute__((sysv_abi)) void split_engine_interior(void *manager,int interior) {

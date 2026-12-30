@@ -1,4 +1,4 @@
-DRIVECLUB Split Screen 0.2.2
+DRIVECLUB Split Screen 0.2.2 Hotfix
 
 Original mod by nuvsyakoetakoe.
 Copyright © 2026 nuvsyakoetakoe.
@@ -24,7 +24,7 @@ Offline installation
    to 0.5.1. Cancel leaves it untouched. On 0.5.1 only the mod is installed.
    Newer and unknown versions are left alone.
 4. Open the same DriveClub.exe without administrator privileges.
-   The Windows launcher shows "+ SPLIT SCREEN MOD 0.2.2" next to the
+   The Windows launcher shows "+ SPLIT SCREEN MOD 0.2.2 HOTFIX" next to the
    port version. This identifies the installed mod, even before you play.
    Keep Setup for removal.
 

@@ -40,7 +40,7 @@ RUSSIAN = {
     'Unexpected launcher patch': 'Неожиданные изменения лаунчера в пакете.',
     'Matching game data missing: ': 'Не найдены нужные игровые данные: ',
     'Verification failed: ': 'Не удалось проверить файл: ',
-    'Split Screen 0.2.2 is not installed here.': 'В этой папке Split Screen 0.2.2 не установлен.',
+    'Split Screen 0.2.2 Hotfix is not installed here.': 'В этой папке Split Screen 0.2.2 Hotfix не установлен.',
     'Split Screen removed.': 'Split Screen удалён.',
     'Original launcher restored.': 'Исходный лаунчер восстановлен.',
     'Kept the modified mods/global.rpk file.': 'Сохранён изменённый файл mods/global.rpk.',
